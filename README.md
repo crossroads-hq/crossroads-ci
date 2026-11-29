@@ -168,6 +168,13 @@ for Codex and does not skip a head SHA already reviewed. It reviews drafts as
 well. It uses a concurrency group of its own, so it never cancels the
 automatic review on the same PR or gets cancelled by it.
 
+Both the automatic and the on-demand review end with the verdict submitted as
+a comment-only PR review (`gh pr review --comment`), never an approval, so
+Claude appears in GitHub's and Linear's reviewer lists even on a clean diff.
+Linear mirrors PR reviews only, not issue comments. A verdict that arrives as
+an issue comment, the permitted fallback, is still accepted; the run's
+summary notes it.
+
 ```yaml
 # .github/workflows/claude-review.yml
 name: Claude review
