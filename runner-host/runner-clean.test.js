@@ -147,3 +147,133 @@ test("rejects a bad setting", () => {
   assert.strictEqual(s.run({ WORK_RETAIN_DAYS: "0" }).code, 2);
   assert.strictEqual(s.run({ NPM_CACHE_MAX_MB: "4g" }).code, 2);
 });
+
+// A probe sequence catches unknown-as-idle both before cleanup and after prior
+// successful observations. Only disposable paths and repositories are used.
+function probeSequence(s, statuses) {
+  const probe = path.join(s.home, "probe.sh");
+  fs.writeFileSync(probe, `#!/bin/sh
+count=0
+[ ! -f "$PROBE_COUNT" ] || count=$(cat "$PROBE_COUNT")
+count=$((count + 1))
+echo "$count" > "$PROBE_COUNT"
+case "$count" in
+${statuses.map((status, i) => `${i + 1}) exit ${status} ;;`).join("\n")}
+*) exit ${statuses[statuses.length - 1]} ;;
+esac
+`, { mode: 0o755 });
+  return { BUSY_CMD: probe, PROBE_COUNT: path.join(s.home, "probe-count") };
+}
+
+function disposable(t) {
+  const s = scratch();
+  t.after(() => fs.rmSync(s.home, { recursive: true, force: true }));
+  return s;
+}
+
+function mergedRepo(s) {
+  const repo = s.p("demo/demo");
+  fs.mkdirSync(repo, { recursive: true });
+  git(repo, "init", "-q", "-b", "main");
+  s.file(path.join(repo, "sentinel"));
+  git(repo, "add", ".");
+  git(repo, "commit", "-q", "-m", "fixture");
+  git(repo, "branch", "a-merged");
+  git(repo, "branch", "b-merged");
+  return repo;
+}
+
+for (const status of [2, 3, 127]) {
+  test(`initial probe error ${status} fails without deleting`, (t) => {
+    const s = disposable(t);
+    s.file(s.p("_temp/old/sentinel")); s.ageTree(s.p("_temp/old"), 10);
+    const r = s.run(probeSequence(s, [status]));
+    assert.strictEqual(r.code, status, r.out);
+    assert.ok(s.exists(s.p("_temp/old/sentinel")), r.out);
+    assert.match(r.out, /could not determine.*idle/i);
+    assert.ok(!r.out.includes(s.home), "diagnostics do not expose command text");
+  });
+}
+
+test("a missing busy command fails closed with status 127", (t) => {
+  const s = disposable(t);
+  s.file(s.p("old-repo/sentinel")); s.ageTree(s.p("old-repo"), 30);
+  const r = s.run({ BUSY_CMD: path.join(s.home, "missing-probe") });
+  assert.strictEqual(r.code, 127, r.out);
+  assert.ok(s.exists(s.p("old-repo/sentinel")), r.out);
+  assert.ok(!r.out.includes(s.home), "missing command path is not logged");
+});
+
+test("a probe error after waiting for a busy host fails closed", (t) => {
+  const s = disposable(t);
+  s.file(s.p("old-repo/sentinel")); s.ageTree(s.p("old-repo"), 30);
+  const r = s.run({ ...probeSequence(s, [0, 2]), POLL_SECONDS: "0" });
+  assert.strictEqual(r.code, 2, r.out);
+  assert.ok(s.exists(s.p("old-repo/sentinel")), r.out);
+});
+
+for (const target of ["temp", "checkout", "branch", "npm", "docker"]) {
+  for (const status of [0, 2, 127]) {
+    test(`${target}: probe ${status} after idle preserves the deletion target`, (t) => {
+      const s = disposable(t);
+      let sentinel;
+      let repo;
+      const env = { ...GIT_ENV };
+      if (target === "temp") {
+        sentinel = s.p("_temp/old/sentinel");
+        s.file(sentinel); s.ageTree(path.dirname(sentinel), 10);
+      } else if (target === "checkout") {
+        sentinel = s.p("old-repo/sentinel");
+        s.file(sentinel); s.ageTree(path.dirname(sentinel), 30);
+      } else if (target === "branch") {
+        repo = mergedRepo(s);
+      } else if (target === "npm") {
+        sentinel = path.join(s.home, ".npm/_cacache/sentinel");
+        s.file(sentinel, 2 * 1024 * 1024);
+        env.NPM_CACHE_MAX_MB = "0";
+      } else {
+        sentinel = path.join(s.home, "docker-object");
+        s.file(sentinel);
+        env.DOCKER = path.join(s.home, "docker");
+        // Stand in for Docker's external destructive operation only.
+        fs.writeFileSync(env.DOCKER, '#!/bin/sh\nrm -- "$DOCKER_SENTINEL"\n', { mode: 0o755 });
+        env.DOCKER_SENTINEL = sentinel;
+      }
+      // Wait loop, runner entry, then operation. Branch pruning also checks
+      // at repository entry before it enumerates branches.
+      const sequence = target === "branch" ? [1, 1, 1, status] : [1, 1, status];
+      const r = s.run({ ...env, ...probeSequence(s, sequence) });
+      assert.strictEqual(r.code, status, r.out);
+      if (repo) {
+        assert.deepStrictEqual(git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n"),
+          ["a-merged", "b-merged", "main"], r.out);
+      } else {
+        assert.ok(s.exists(sentinel), r.out);
+      }
+    });
+  }
+}
+
+test("an error before the second branch preserves it after the first prune", (t) => {
+  const s = disposable(t);
+  const repo = mergedRepo(s);
+  const r = s.run({ ...GIT_ENV, ...probeSequence(s, [1, 1, 1, 1, 2]) });
+  assert.strictEqual(r.code, 2, r.out);
+  assert.deepStrictEqual(git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n"),
+    ["b-merged", "main"], r.out);
+});
+
+test("idle permits Docker cleanup with the existing age filter and no volumes", (t) => {
+  const s = disposable(t);
+  const sentinel = path.join(s.home, "docker-object");
+  s.file(sentinel);
+  const docker = path.join(s.home, "docker");
+  fs.writeFileSync(docker, `#!/bin/sh
+[ "$#" -eq 5 ] && [ "$1" = system ] && [ "$2" = prune ] &&
+  [ "$3" = -f ] && [ "$4" = --filter ] && [ "$5" = until=168h ] || exit 2
+rm -- "$DOCKER_SENTINEL"
+`, { mode: 0o755 });
+  const r = s.run({ BUSY_CMD: "false", DOCKER: docker, DOCKER_SENTINEL: sentinel });
+  assert.strictEqual(r.code, 0, r.out);
+  assert.ok(!s.exists(sentinel), r.out);
+});

@@ -15,10 +15,12 @@
 #
 # Why it waits for idle: a job assigned to a runner while its directory is
 # being cleaned fails in ways that look like the job's own fault. The runner has
-# no drain mode, so the only safe moment is when no Runner.Worker exists. The
-# script polls for WAIT_MINUTES for such a moment, and checks again before each
-# runner and each removal; if a job starts, it stops where it is. A host that
-# is never idle for that long is logged as a WARNING and left for next week.
+# no drain mode. The script polls for WAIT_MINUTES for no Runner.Worker, and
+# checks again before each runner and each removal; if a job starts, it stops
+# where it is. Probe errors stop the run with failure. A host that is never
+# idle for that long is logged as a WARNING and left for next week.
+# These checks do not exclude a job starting between a check and deletion;
+# deployment still needs a separately reviewed quiescent window or exclusion.
 #
 # _diag is left to /etc/tmpfiles.d/fleet-runner-diag.conf and /tmp to
 # fleet-tmp-clean; this covers what neither does.
@@ -60,8 +62,22 @@ done
 [ "$TEMP_RETAIN_DAYS" -ge 1 ] || { echo "TEMP_RETAIN_DAYS must be at least 1" >&2; exit 2; }
 
 log() { printf 'fleet-runner-clean: %s\n' "$*"; }
-# shellcheck disable=SC2086 # BUSY_CMD is a command line, split on purpose
-busy() { $BUSY_CMD >/dev/null 2>&1; }
+# Probe contract: 0 = busy, 1 = proven idle, everything else = unknown.
+# Exit directly on unknown, including from conditional callers where set -e
+# does not apply. Do not log the command or its potentially sensitive output.
+busy() {
+  local status
+  # `command` preserves missing-command status 127 in bash 3.2 conditionals.
+  # shellcheck disable=SC2086 # BUSY_CMD is a command line, split on purpose
+  if command $BUSY_CMD >/dev/null 2>&1; then
+    return 0
+  else
+    status=$?
+  fi
+  [ "$status" -eq 1 ] && return 1
+  log "ERROR: could not determine whether the host is idle (probe status $status); stopping" >&2
+  exit "$status"
+}
 
 # Stop, successfully, the moment a job is running: what is left waits a week.
 ensure_idle() {
@@ -123,6 +139,7 @@ prune_branches() {
     [ -n "$b" ] || continue
     [ "$b" = "$current" ] && continue
     case "$b" in main|master) continue ;; esac
+    ensure_idle
     # -d, not -D: git refuses a branch that is not merged.
     if as_owner "$repo" git -c core.hooksPath=/dev/null -c safe.directory="$repo" -C "$repo" branch -d -- "$b" >/dev/null 2>&1; then
       branches=$((branches + 1))
