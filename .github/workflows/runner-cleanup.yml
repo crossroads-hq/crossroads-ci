@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   # No maintenance environment or App secrets here. Failure prevents the
-  # credential job from starting, including for re-runs of a manual request.
+  # credential jobs from starting, including for re-runs of a manual request.
   authorize:
     name: Select maintenance mode
     if: github.ref == 'refs/heads/main'
@@ -54,21 +54,75 @@ jobs:
           SCHEDULE_APPLY: ${{ vars.RUNNER_CLEANUP_APPLY }}
         run: bash scripts/maintenance-mode.sh
 
-  clean:
+  report:
     needs: authorize
-    name: Runner cleanup
-    # Main-only protects the reviewed ref; authorize separately limits mode.
-    if: github.ref == 'refs/heads/main'
+    name: Runner report
+    if: >-
+      github.ref == 'refs/heads/main' && needs.authorize.result == 'success' && needs.authorize.outputs.apply == '0'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The App's credentials belong in this environment, whose deployment-branch
-    # policy is `main` only, so a workflow run from any other branch is refused
-    # them. The `if` above is not enough: a branch can edit its own copy of this
-    # file and drop it. Until the environment holds both secrets, the
-    # repository-level copies (the old Infisical sync ci-ci-prod) still resolve and the
-    # key stays readable from any branch. The three maintenance Apps share one
-    # environment, `maintenance-apps`, fed by one Infisical sync. README, "Keys of
-    # the other three Apps".
+    # Provision this main-only environment and a separate read-only App before
+    # merging. Never put a scheduled App key or repository fallback here.
+    environment: maintenance-runner-report
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Presence only. Missing or partial credentials fail before token creation;
+      # a green run that enumerated nothing is not a successful report.
+      - name: Check the runner report App credentials are configured
+        id: creds
+        env:
+          CLIENT_ID_SET: ${{ secrets.RUNNER_REPORT_APP_CLIENT_ID != '' }}
+          KEY_SET: ${{ secrets.RUNNER_REPORT_APP_PRIVATE_KEY != '' }}
+        run: |
+          missing=""
+          [ "$CLIENT_ID_SET" = "true" ] || missing="$missing RUNNER_REPORT_APP_CLIENT_ID"
+          [ "$KEY_SET" = "true" ] || missing="$missing RUNNER_REPORT_APP_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            {
+              echo "### Runner report did not run"
+              echo
+              echo "Missing Actions secret(s):${missing}. Nothing was enumerated."
+              echo "See README, \"Weekly cleanup\"."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing Actions secret(s):${missing}. The runner report App must be configured."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      # No repositories input: preserve full installation coverage for the roster.
+      # Default post-job token revocation remains enabled.
+      - name: Mint a token for the report
+        id: report-token
+        if: steps.creds.outputs.configured == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RUNNER_REPORT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RUNNER_REPORT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-administration: read
+          permission-organization-self-hosted-runners: read
+          permission-metadata: read
+
+      - name: Report runner registrations
+        if: steps.creds.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.report-token.outputs.token }}
+          APPLY: '0'
+        run: bash scripts/clean-runners.sh
+
+  clean:
+    needs: authorize
+    name: Runner scheduled cleanup
+    if: >-
+      github.ref == 'refs/heads/main' && needs.authorize.result == 'success' && github.event_name == 'schedule' && needs.authorize.outputs.apply == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Existing scheduled Apps, environment and sync stay unchanged. Only the
+    # opted-in schedule can enter this credential path after authorization.
     environment: maintenance-apps
     steps:
       - name: Checkout
@@ -76,56 +130,32 @@ jobs:
         with:
           persist-credentials: false
 
-      # A separate App from the branch cleaner: runner administration is a
-      # much larger permission than deleting a branch, and should not ride on
-      # the same key. Delivered into the maintenance-apps environment by Infisical
-      # sync ci-maintenance-apps-prod, like the others.
-      #
-      # Neither secret set means the App has not been created yet: the run skips
-      # with a notice rather than going red every Sunday. Exactly one set is a
-      # half-finished setup, and that fails. When the authorized schedule applies,
-      # the App is expected to exist, so missing secrets then fail
-      # too: a sync that empties them must not turn into weeks of green runs that
-      # clean nothing.
-      - name: Check the runner-cleaner App credentials are configured
+      # Presence only. Missing or partial credentials fail before token creation;
+      # a green run that enumerated nothing is not a successful report.
+      - name: Check the runner scheduled cleanup App credentials are configured
         id: creds
         env:
-          # Presence only; the values never reach this step.
           CLIENT_ID_SET: ${{ secrets.RUNNER_CLEANER_APP_CLIENT_ID != '' }}
           KEY_SET: ${{ secrets.RUNNER_CLEANER_APP_PRIVATE_KEY != '' }}
-          # Only an opted-in schedule expects deletion credentials.
-          APPLY_ENABLED: ${{ needs.authorize.outputs.apply == '1' }}
         run: |
-          if [ "$CLIENT_ID_SET" != "true" ] && [ "$KEY_SET" != "true" ] && [ "$APPLY_ENABLED" != "true" ]; then
-            {
-              echo "### Runner cleanup skipped"
-              echo
-              echo "The runner-cleaner GitHub App is not set up yet (no"
-              echo "RUNNER_CLEANER_APP_* Actions secrets). Nothing was listed or"
-              echo "removed. See README, \"Weekly cleanup\"."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::Runner cleanup skipped: the runner-cleaner App is not set up yet."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           missing=""
           [ "$CLIENT_ID_SET" = "true" ] || missing="$missing RUNNER_CLEANER_APP_CLIENT_ID"
           [ "$KEY_SET" = "true" ] || missing="$missing RUNNER_CLEANER_APP_PRIVATE_KEY"
           if [ -n "$missing" ]; then
             {
-              echo "### Runner cleanup did not run"
+              echo "### Runner scheduled cleanup did not run"
               echo
-              echo "Missing Actions secret(s):${missing}. The other half is set, so the"
-              echo "setup is unfinished. See README, \"Weekly cleanup\"."
+              echo "Missing Actions secret(s):${missing}. Nothing was enumerated."
+              echo "See README, \"Weekly cleanup\"."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Missing Actions secret(s):${missing}. The runner-cleaner App is only half configured."
+            echo "::error::Missing Actions secret(s):${missing}. The runner scheduled cleanup App must be configured."
             exit 1
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
 
-      # Reports request read-only permissions; only an opted-in schedule
-      # gets write access to remove registrations.
-      - name: Mint a token for the cleanup
+      # No repositories input: preserve full installation coverage for the roster.
+      # Default post-job token revocation remains enabled.
+      - name: Mint a token for the scheduled cleanup
         id: cleaner-token
         if: steps.creds.outputs.configured == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -133,13 +163,13 @@ jobs:
           client-id: ${{ secrets.RUNNER_CLEANER_APP_CLIENT_ID }}
           private-key: ${{ secrets.RUNNER_CLEANER_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          permission-administration: ${{ needs.authorize.outputs.apply == '1' && 'write' || 'read' }}
-          permission-organization-self-hosted-runners: ${{ needs.authorize.outputs.apply == '1' && 'write' || 'read' }}
+          permission-administration: write
+          permission-organization-self-hosted-runners: write
           permission-metadata: read
 
       - name: Clean runner registrations
         if: steps.creds.outputs.configured == 'true'
         env:
           GH_TOKEN: ${{ steps.cleaner-token.outputs.token }}
-          APPLY: ${{ needs.authorize.outputs.apply }}
+          APPLY: '1'
         run: bash scripts/clean-runners.sh
