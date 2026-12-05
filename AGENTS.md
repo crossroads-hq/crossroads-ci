@@ -16,7 +16,7 @@ reviewed under.
   Otherwise a PR can change the rules used to review itself.
 
 ### Shared fleet surfaces
-- `_ai-review.yml`, `_supply-chain.yml` and `actions/*` are consumed by fleet repositories.
+- `_ai-review.yml`, `_supply-chain.yml`, `_secret-sweep.yml` and `actions/*` are consumed by fleet repositories.
   Flag changes that break an existing caller: inputs, outputs, secrets, defaults, required
   `permissions`, event assumptions, runner requirements, or nested action pins.
   New configurable behaviour defaults to existing behaviour, unless it corrects a

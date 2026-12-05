@@ -49,6 +49,7 @@ Here, the JSON profiles are the only copy.
 | `actions/update-stale-prs` | Runs `scripts/update-stale-prs.sh` from the pinned commit of this repository. The vehicle for the reusable updater: the script travels inside an action that callers pin by SHA, so they run exactly the reviewed commit. |
 | `actions/setup-node-fleet` | Pinned setup-node + npm cache + `npm ci`. |
 | `.github/workflows/_supply-chain.yml` | Reusable: dependency review, OSV scan, gitleaks, optional npm audit. |
+| `.github/workflows/_secret-sweep.yml` | Reusable, scheduled: gitleaks over every branch on origin. Reports by a red run and a step summary; never a required check. Called daily here by `.github/workflows/secret-sweep.yml`; see [Secret sweep](#secret-sweep). |
 | `.github/workflows/_ai-review.yml` | Reusable: waits for a current-head Codex automatic review, then runs Claude Sonnet only after the bounded wait or when Codex status cannot be verified. Reads the Claude fallback contract from the **base** ref, so a PR cannot rewrite the rules it is judged by. Keeps the model transcript redacted while surfacing a capped, credential-redacted terminal message for pre-inference API failures. This repository does not call it: it is public, and the fleet's `ANTHROPIC_API_KEY` is not shared with it (2026-10-16), so Codex's automatic review is the only reviewer here. |
 | `.github/workflows/_ai-review-admission.yml` | Dormant opt-in AI admission entry generated from the unchanged reviewer. Defaults OFF, fixed self-hosted root/heavy selectors, exact Story 6 preflights, no enrolled callers. [Contract and enrollment blocker](docs/ci-admission-ai.md). |
 | `.github/workflows/_update-stale-prs.yml` | Reusable: mint the PR-updater App token for the calling repository and run `actions/update-stale-prs`, keeping its auto-merge PRs current. See [Stale PR updates](#stale-pr-updates). |
@@ -272,6 +273,75 @@ cannot read org secrets, so that one check reports as skipped.
 This repository is public, so fleet repositories can use its actions and
 workflows. (It was private when this was written; the check for a private
 repository was `gh api repos/crossroads-hq/crossroads-ci/actions/permissions/access`.)
+
+### Secret sweep
+
+Two gitleaks scans, split by what each can afford to cover:
+
+| Scan | When | Scope | Blocks |
+|---|---|---|---|
+| Secret scan, `_supply-chain.yml` | Every pull request, push and merge-queue run | Full history of `HEAD`: the PR's merge commit, the pushed commit, the queue commit | Yes, through `PR Validation` |
+| Secret sweep, `_secret-sweep.yml` | Daily, and on demand | Full history of every branch and tag on origin | No. A red scheduled run and a step summary |
+
+The PR-time scan reads `HEAD` only once crossroads-ci#143 is merged and a
+caller's pin includes it. Before that it reads every branch, which let one
+branch's false positive fail Secret scan on every open pull request. Narrowing
+it means a branch with no open pull request is never scanned by CI. The sweep
+scans those branches again, daily, without gating anyone's pull request.
+
+The step summary lists each finding's rule, file and line, commit and
+fingerprint, and **the branches that contain the commit**. A real credential is
+revoked and rotated first: deleting the branch does not unleak it. A false
+positive goes in `.gitleaksignore` on the default branch, which is the config
+the sweep reads. A finished branch can also just be deleted.
+
+A run fails as "scan did not complete" when gitleaks errors or scans only part
+of the history. Exit status alone cannot tell those cases apart from a leak,
+so the workflow also reads gitleaks' report and log.
+
+Caller, in each fleet repository, as its own workflow file. Never add it as a
+job of the `PR Validation` workflow, and never make it a required check:
+
+```yaml
+# .github/workflows/secret-sweep.yml
+name: Secret sweep
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+concurrency:
+  group: secret-sweep
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  sweep:
+    uses: crossroads-hq/crossroads-ci/.github/workflows/_secret-sweep.yml@<commit-sha> # <release or provenance>
+    permissions:
+      contents: read
+    # Optional. Private repositories may use the self-hosted fleet to save paid
+    # minutes; the target must be Linux X64.
+    # with:
+    #   runner-labels: '["self-hosted","Linux","X64","light"]'
+```
+
+GitHub notifies the user who last changed a workflow's `cron` line when a
+scheduled run fails. The red run itself is the record. There is no issue
+filing, so the workflow needs nothing beyond `contents: read`.
+
+**Rollout.** No consumer may be left with neither scan covering its non-PR
+branches:
+
+1. Merge this workflow. It changes nothing for any caller.
+2. Merge crossroads-ci#143, which narrows the PR-time scan to `HEAD`.
+3. In each consumer, **one** pull request bumps the `_supply-chain.yml` pin to a
+   commit that includes #143 **and** adds the sweep caller above, pinned to a
+   commit that includes this workflow. Never bump the pin past #143 without
+   adding the caller in the same pull request.
+
+Order the consumers by exposure: the most branches without an open pull
+request first. Public repositories with GitHub secret scanning enabled go
+last, because it already reads all their branches.
 
 ### Weekly cleanup
 
@@ -703,6 +773,12 @@ until it is done the old key stays readable from any branch.
   it `needs` fails, so a path-filter job left out of `results` can fail, skip
   every leg it feeds, and let the gate pass on excused skips alone. List the
   filter job in `results` and keep it out of `allow-skipped`.
+- **The daily secret sweep covers what the PR-time scan does not.**
+  Once crossroads-ci#143 narrows `_supply-chain.yml` to the history of the
+  commit under test, a branch with no open pull request is never scanned by
+  CI. `_secret-sweep.yml` scans every branch daily and reports without gating.
+  A consumer adds the sweep caller in the same pull request that bumps its
+  `_supply-chain.yml` pin past #143; see [Secret sweep](#secret-sweep).
 - **The secret scan is not path-filtered.** Gating `_supply-chain.yml` on
   changed paths skips gitleaks along with everything else, and a credential
   pasted into a README is the ordinary case. Filter the lockfile legs with the
