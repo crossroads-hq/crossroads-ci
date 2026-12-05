@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 #
-# Move one fleet App's key from repository secrets into its main-only
+# Move the fleet-audit App key from repository secrets into its main-only
 # environment, in crossroads-ci:
 #
-#   scripts/rollout-app-key-environments.sh [fleet-audit|branch-cleaner|runner-cleaner]
+#   scripts/rollout-app-key-environments.sh [fleet-audit]
 #
-# These three Apps' keys are delivered by Infisical (sync ci-ci-prod) as
-# REPOSITORY secrets of a public repository, readable from any branch. Each
-# workflow job now names an environment (README, "Keys of the other three
-# Apps"). This wizard does the owner's part for one App: generate a fresh key
-# (which also rotates the old one out), put the key and Client ID in the
-# environment, prove a run from main still works, stop the Infisical sync from
-# re-creating the repository copies, delete those, delete the old key, and prove
-# it works again. Re-runnable: it shows what is already done.
+# Cleaner migrations are refused: manual cleanup reports use independent
+# report Apps and cannot verify the scheduled cleaner credentials. Those
+# migrations need a separate acceptance plan before any credential changes.
+# The supported fleet-audit path retains its existing five-stage procedure.
 #
 # Generated with the /wizard skill; see README, "Keys of the other three Apps".
 #
@@ -209,24 +205,14 @@ ENVIRONMENT=maintenance-apps
 FOLDER=/ci/maintenance-apps
 SYNC=ci-maintenance-apps-prod
 
-# Per App: GitHub App slug, workflow file, secret prefix, and the
-# `gh workflow run` flags for a harmless manual run (the cleaners are dry-run
-# unless `apply` is ticked; the audit is read-only).
-APPS=(fleet-audit branch-cleaner runner-cleaner)
+# Only fleet-audit has a manual run that exercises the migrated App key.
+APPS=(fleet-audit)
 app_field() { # APP FIELD
   case "$1:$2" in
     fleet-audit:slug) echo crossroads-ci-fleet-audit ;;
-    branch-cleaner:slug) echo crossroads-ci-branch-cleaner ;;
-    runner-cleaner:slug) echo crossroads-ci-runner-cleaner ;;
     fleet-audit:workflow) echo fleet-drift-audit.yml ;;
-    branch-cleaner:workflow) echo branch-cleanup.yml ;;
-    runner-cleaner:workflow) echo runner-cleanup.yml ;;
     fleet-audit:prefix) echo FLEET_AUDIT_APP ;;
-    branch-cleaner:prefix) echo BRANCH_CLEANER_APP ;;
-    runner-cleaner:prefix) echo RUNNER_CLEANER_APP ;;
     fleet-audit:runflags) echo "" ;;
-    branch-cleaner:runflags) echo "-f apply=false" ;;
-    runner-cleaner:runflags) echo "-f apply=false" ;;
   esac
 }
 
@@ -273,8 +259,6 @@ banner "Move a fleet App's key into its main-only environment"
 
 # ── 1 ─────────────────────────────────────────────────────────────────────
 stage "Check your setup and choose the App"
-command -v gh >/dev/null 2>&1 || { warn "gh is not installed."; exit 1; }
-gh auth status >/dev/null 2>&1 || { warn "Run: gh auth login -h github.com"; exit 1; }
 say "Why: a repository secret in this public repository can be read by a workflow run"
 say "from ANY branch, and a branch can delete the 'if: main' guard from its own copy of"
 say "a workflow. In a main-only environment a branch run is refused the key."
@@ -283,7 +267,18 @@ if [[ -n "${1:-}" ]]; then APP="$1"; else
   say "Apps: ${APPS[*]}"
   ask APP "Which App? (type one; there is no default)"
 fi
+# Check the final choice (argument, prompt or saved value) before any GitHub
+# access, key generation, environment repair, retirement or workflow dispatch.
+case "$APP" in
+  branch-cleaner|runner-cleaner)
+    warn "Migration refused: manual cleanup reports do not verify scheduled cleaner keys."
+    say "A scheduled-key migration needs a separate acceptance plan before any credential changes."
+    exit 1
+    ;;
+esac
 case " ${APPS[*]} " in *" $APP "*) ;; *) warn "Unknown App '$APP'."; exit 1 ;; esac
+command -v gh >/dev/null 2>&1 || { warn "gh is not installed."; exit 1; }
+gh auth status >/dev/null 2>&1 || { warn "Run: gh auth login -h github.com"; exit 1; }
 ENVNAME="$ENVIRONMENT"
 SLUG=$(app_field "$APP" slug); WORKFLOW=$(app_field "$APP" workflow)
 PREFIX=$(app_field "$APP" prefix); RUNFLAGS=$(app_field "$APP" runflags)

@@ -40,7 +40,7 @@ Here, the JSON profiles are the only copy.
 | `scripts/clean-runners.sh` | List, and with `APPLY=1` remove, offline self-hosted runner registrations. Runs weekly as `.github/workflows/runner-cleanup.yml`; see [Weekly cleanup](#weekly-cleanup). |
 | `scripts/clean-worktrees.sh` | For a developer machine, not scheduled: find git worktrees whose remote branch is gone or whose branch is merged, and with `APPLY=1` remove them and their branches. Never touches a dirty, locked, detached, current or main worktree. **Dry-run by default**; see [Weekly cleanup](#weekly-cleanup). |
 | `scripts/update-stale-prs.sh` | Update open, non-draft, same-repository PRs that have auto-merge enabled and are behind their base, optionally only the oldest `MAX_UPDATES` of them. Exit 1 if the PR list may be truncated, a PR's state is unreadable, or an update fails for a reason other than a conflict or race. Runs on every push to main as `.github/workflows/update-stale-prs.yml`; see [Stale PR updates](#stale-pr-updates). |
-| `scripts/rollout-app-key-environments.sh` | Wizard for the owner steps of moving one of the fleet-audit, branch-cleaner or runner-cleaner Apps' keys out of this repository's secrets into a main-only environment: generate a fresh key, set the environment secrets, prove a run from `main`, retire the repository copies and the old key. Needs the workflow to name the environment first; see "Keys of the other three Apps". |
+| `scripts/rollout-app-key-environments.sh` | Owner migration wizard for `fleet-audit` only. Refuses `branch-cleaner` and `runner-cleaner` before GitHub access or credential changes: manual reports no longer verify scheduled cleaner keys. Cleaner migrations need a separate acceptance plan; see "Keys of the other three Apps". |
 | `scripts/resolve-conflicts.sh` | Resolve the conflicts on a `needs-rebase` PR with Claude, on demand and locally: merge the base into the head in a scratch worktree, validate, push a signed merge commit. Never force-pushes; never touches forks. See [Resolving conflicts](#resolving-conflicts). |
 | `scripts/merge-ready.js` | Read-only: is a pull request, or the whole stack it belongs to, ready? `node scripts/merge-ready.js --repo OWNER/NAME --pr N`. For each pull request, on the commit at the top of its branch: it contains the tip of its base (`main` or the pull request below), that exact commit was reviewed (Codex, the Claude fallback, or a person's approval; a usage-limit notice is not a review), every review thread is resolved, and the required check passed. A draft with the first three is `READY TO MARK READY`, so the long build runs once on a reviewed commit; with all four and not a draft it is `MERGEABLE`. A fix pushed after a review is a new commit and needs its own review. Anything GitHub did not answer counts as not ready. Exit 0 only when every pull request in the stack is one of those two. |
 | `scripts/validate-local.sh` | Preflight CI checks locally before push (~30s; optional actionlint/zizmor). |
@@ -434,11 +434,13 @@ Missing/partial credentials fail; skipped, partial or unreadable enumeration is
 not acceptance. Fixture success alone does not prove live isolation. Never test
 destructive permissions by deleting a resource. Leave schedules unchanged.
 
-The existing `rollout-app-key-environments.sh` wizard remains scoped to the
-three older Apps. Do not use it to provision report Apps or validate scheduled
-App credentials: its cleanup `apply=false` dispatches now exercise report Apps.
-A scheduled-key migration needs its own acceptance plan; do not dispatch apply
-to compensate. A source rollback must retain manual report-only policy. Returning
+The `rollout-app-key-environments.sh` wizard supports `fleet-audit` only. It
+refuses `branch-cleaner` and `runner-cleaner` before any GitHub access or
+credential changes, including interactive or saved selections. Manual cleanup
+`apply=false` reports exercise report Apps and cannot verify scheduled cleaner
+keys. Report provisioning and scheduled-key migration each need their own
+approved plan; do not dispatch apply to compensate. A source rollback must retain
+manual report-only policy. Returning
 reports to shared write-capable keys requires explicit owner risk acceptance;
 prefer repairing report configuration. Historical runs rerun their original SHA
 and can retain the earlier shared-key path; reconcile those consumers separately.
@@ -620,30 +622,34 @@ only code on `main` can do:
 
 Cleanup reports use the separate report environments described under "Weekly
 cleanup". Fleet audit deliberately retains this shared environment and can still
-access its other keys. The historical migration procedure below applies only to
-the three older Apps; its manual cleanup checks no longer prove scheduled-key
-function. It is not the report rollout procedure.
+access its other keys. The wizard and procedure below support **fleet-audit
+only**, under a separately approved migration. Cleaner selections are refused
+before any GitHub access or credential step because manual cleanup reports no
+longer exercise cleaner keys. Scheduled cleaner migrations require their own
+acceptance plan; do not rotate or retire their keys using an `apply=false`
+report as proof. This is not the report provisioning procedure.
 
 Same-name repository and organization secrets can resolve when an environment
 secret is absent. GitHub creates a missing environment empty and with no policy;
-these fallbacks must be inventoried before any separately approved migration:
+inventory these fallbacks before any separately approved migration.
 
-
-1. Create the environment with the `main`-only policy (the commands under
-   "In other fleet repositories" create `pr-updater` the same way; use the
-   environment name above). The wizard does this too.
-2. In Infisical, put all six secrets in one folder, `/ci/maintenance-apps`, and add
-   one sync from that folder to the GitHub environment `maintenance-apps` (scope
-   Repository Environment, auto-sync on, initial sync overwrite, secret deletion
-   off; name `ci-maintenance-apps-prod`). `ci-ci-prod` (repository scope, folder
-   `/ci`) cannot deliver to an environment; `ui-deploy-prod` does the same for
-   crossroads-ui's `production` environment. Remove each App's two secrets from
-   `/ci` as that App is moved, so `ci-ci-prod` stops recreating the repository
-   copies.
-3. Per App, run the workflow by hand from `main` (Actions, Run workflow) and check it
-   still works.
-4. Per App, delete the repository-level copies of its two secrets, and rotate
-   the key on the App: until step 4 the old key was readable from any branch.
+1. For fleet-audit only, create/protect `maintenance-apps` with the `main`-only
+   policy before delivering its credentials. Preserve existing cleaner keys,
+   environment settings and delivery; changes affecting other consumers need
+   their own reviewed approval.
+2. Deliver `FLEET_AUDIT_APP_CLIENT_ID` and `FLEET_AUDIT_APP_PRIVATE_KEY` through
+   the approved `/ci/maintenance-apps` → `ci-maintenance-apps-prod` →
+   `maintenance-apps` sync. Preserve the existing cleaner entries and sync.
+   Remove only the fleet-audit pair from the repository-scoped `/ci` delivery
+   under the approved migration plan, so it cannot recreate fallback copies.
+3. Run **`fleet-drift-audit.yml` only** from `main` and verify actual audit
+   enumeration with the fleet-audit App. A manual cleanup report cannot accept
+   either scheduled cleaner key.
+4. After fleet-audit acceptance and consumer/fallback inventory, retire only
+   its approved repository copies and old key, then verify fleet audit again.
+   Do not retire branch-cleaner or runner-cleaner credentials through these
+   steps. Key retirement and all configuration changes require separate owner
+   approval; this source change performs none.
 
 ### Merge queue
 
