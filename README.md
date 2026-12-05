@@ -695,17 +695,17 @@ nothing broke when environments were added, and the environment's secrets win
 when both exist. The old way leaves the key readable from any branch, so each
 consumer migrates, in this order:
 
-1. This change merges (compatible; no caller has to change yet).
-2. Per repository: create the `pr-updater` environment with the `main`-only
-   policy and put the two secrets in it (the owner; the wizard does it).
-3. Per repository: a pull request that bumps the caller's pin to a commit
-   containing this change, replaces the `secrets:` mapping with
-   `secrets: inherit`, and drops any `with: runner-labels`, an input that no
-   longer exists (the updater is hosted-only).
-4. After that merges and a run on `main` succeeds, remove the repository from
-   the organisation secrets' visibility, and delete the repository-level copies
-   where they exist.
-5. When no repository is left on them, delete the two organisation secrets.
+1. Inventory consumers and legacy key fingerprints, and generate the replacement
+   key as described under "Mandatory App-key migration completion" below.
+2. Per repository, create the main-only environment and explicitly set the
+   replacement credentials, including destinations whose secrets already exist.
+3. Migrate the caller to a reviewed pin with `secrets: inherit`, and drop the
+   retired `with: runner-labels` input. Merge through the normal checks.
+4. Verify all consumers, remove the old repository/organisation secret copies,
+   and revoke every legacy App key on GitHub.
+5. Run new post-revocation verification in every consumer and pass the mandatory
+   completion check with a private owner receipt. Storage migration alone is
+   not key revocation and is never the completion condition.
 
 Consumers: `crossroads-agent-system`, `crossroads-ui`, `hq` and
 `crossroads-evolution` (callers merged, pinned to an older commit; evolution's
@@ -714,6 +714,96 @@ passes `runner-labels`), `crossroads-os` (crossroads-os#69, open), and
 secrets there, then delete its repository-level copies. An environment secret
 overrides a repository secret of the same name, so deleting them is cleanup, but
 until it is done the old key stays readable from any branch.
+
+#### Mandatory App-key migration completion
+
+Treat preparation and completion as separate operations. A successful
+`rollout-update-stale-prs.sh` invocation means that repository was prepared;
+it prints **Migration pending**. Existing environment secrets are not replaced
+by that helper: explicitly replace their private-key values during rotation.
+For first-time setup with no legacy key to retire, pass `--new-install` as the
+second argument. That changes preparation guidance only and never certifies a
+legacy migration; detected legacy secret copies keep the migration guidance.
+
+1. Before changing credentials, inventory **every App consumer** from the
+   installation settings and record the fingerprints of all keys that were
+   ever readable from repository or organisation secrets. Keep this evidence
+   privately, outside this checkout.
+2. Generate a replacement key in the App's **Credentials → Key pairs** page.
+   Use the same replacement throughout this migration. Never reuse a
+   branch-readable key. Match its public fingerprint to GitHub's display using
+   [GitHub's key-verification instructions](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps#verifying-private-keys).
+3. Put the replacement key in every consumer's main-only `pr-updater`
+   environment, including consumers whose secrets are already present. For
+   example, the following reads a local PEM without putting its contents in
+   command arguments or output:
+
+   ```bash
+   gh secret set PR_UPDATER_APP_PRIVATE_KEY --env pr-updater \
+     --repo crossroads-hq/REPOSITORY < /secure/path/replacement.pem
+   ```
+
+4. Merge each required caller migration through its normal review/checks and
+   verify replacement operation on every consumer before retiring keys.
+   Updater runs can update eligible auto-merge PR branches and restart CI.
+5. Remove obsolete repository/organisation secret copies and selected-repository
+   grants. Delete **every legacy private key on GitHub**, preserving the
+   replacement. Deleting a downloaded PEM or a secret container does not revoke
+   an App key. Record a UTC timestamp immediately after the last revocation.
+6. Start a **new** updater run on `main` in every consumer after that timestamp.
+   Successful historical runs and pre-revocation runs do not count. Collect
+   their numeric run IDs; check that token minting and updater operation passed.
+7. Fill a private receipt using the schema below, then run:
+
+   ```bash
+   node scripts/complete-pr-updater-migration.js /private/path/receipt.json
+   ```
+
+Only this final command reports migration completion. It exits nonzero on
+missing confirmations, missing consumer results, unreadable/incomplete API
+responses, failed or skipped authentication, a stale/wrong-context run, or a
+run/main revision changing during verification. If `main` advances, use a new
+verification run on its current revision.
+
+**What is attested:** the owner identifies the full consumer inventory,
+confirms revocation of every legacy key, and confirms the retained key was
+never branch-readable. GitHub's supported App API does not expose the private
+key inventory; this command cannot independently prove those owner claims.
+
+**What is checked:** each listed repository's current `main`, a completed
+successful updater run created after revocation, its complete jobs listing,
+successful token-minting/updater steps, and a final recheck of every run attempt/main after all consumers
+have been inspected. The command makes GET reads only. It does not run
+workflows, rotate keys, or print fingerprints/credential values.
+
+Receipt template (placeholders are intentionally incomplete; set confirmations
+to `true` only after the corresponding owner checks):
+
+```json
+{
+  "schema_version": 1,
+  "app": "crossroads-ci-pr-updater",
+  "owner": {
+    "login": "your-github-login",
+    "all_legacy_keys_revoked": false,
+    "consumer_inventory_complete": false,
+    "retained_key_never_branch_readable": false
+  },
+  "retained_key_fingerprint": "SHA256:<replacement fingerprint>",
+  "revoked_key_fingerprints": ["SHA256:<legacy fingerprint>"],
+  "revoked_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "consumer_repositories": ["crossroads-hq/REPOSITORY"],
+  "verification_runs": [
+    { "repository": "crossroads-hq/REPOSITORY", "run_id": 0 }
+  ]
+}
+```
+
+List every consumer exactly once in both arrays, with real positive numeric
+run IDs. The revoked list must contain the complete set of legacy fingerprints
+and must not contain the retained fingerprint. This completion command applies
+to legacy-key migrations, not a first installation with no legacy keys.
+Keep the receipt and PEM outside version control; never attach them to a PR.
 
 ## Rules that keep this honest
 
