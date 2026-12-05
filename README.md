@@ -737,6 +737,11 @@ until it is done the old key stays readable from any branch.
   changed paths skips gitleaks along with everything else, and a credential
   pasted into a README is the ordinary case. Filter the lockfile legs with the
   workflow's own inputs instead.
+- **The secret scan reads the checked-out commit's history, not every
+  branch.** Scanning `--all` let one branch's false positive fail Secret scan
+  on every open pull request, none of which contained it. Each branch is still
+  scanned in full by its own runs, and the default branch by its pushes; a
+  branch that never runs CI is not scanned by CI at all.
 - **Changes to `governance/` are governance decisions**, reviewed as such.
   Exceptions are temporary, owned, and carry an expiry — see
   `repository-protection-policy.yml`.

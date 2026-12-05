@@ -5,7 +5,8 @@
 #     the PR diff (uses the dependency graph; enable it per repository).
 #   - lockfile checks: OSV scan and optional npm audit share one shallow
 #     checkout; keep them separate from gitleaks, which needs full history.
-#   - gitleaks: credentials in the diff and history.
+#   - gitleaks: credentials in the full history of the checked-out commit
+#     (not other branches; each branch is scanned by its own runs).
 #
 # Free on public and private repositories alike -- none of this requires a
 # GitHub Advanced Security licence. Callers add one job:
@@ -218,9 +219,20 @@ jobs:
       # tarball is executable input, so it gets the same treatment as an
       # action SHA: pinned by version AND release checksum.
       #
-      # `gitleaks git` walks the full history fetched above -- the same "a
-      # secret committed then reverted is still leaked" coverage as before;
-      # the wrapper's PR-range bounding was an optimisation, not a scope.
+      # `gitleaks git` walks the full history of the checked-out commit -- the
+      # same "a secret committed then reverted is still leaked" coverage as
+      # before; the wrapper's PR-range bounding was an optimisation, not a
+      # scope. The history is HEAD's, not every ref's: with no --log-opts
+      # gitleaks runs `git log --full-history --all`, and fetch-depth: 0
+      # fetches every branch on origin, so each PR's scan also read every
+      # other open branch. One branch's false positive then failed Secret
+      # scan on every PR in the repository, none of which contained it, and
+      # the fix had to land on the default branch before any of them could
+      # pass. --log-opts keeps gitleaks' own defaults (--full-history,
+      # --diff-filter=tuxdb) and replaces --all with HEAD: the PR's merge
+      # commit on pull_request, the pushed commit on push, the queue commit
+      # on merge_group. Each branch is still scanned in full by its own runs,
+      # and the default branch by its pushes.
       # --redact keeps a real find out of a public log, and -v prints each
       # finding (rule, file, commit, fingerprint) WITH the secret redacted --
       # without it gitleaks reports only a count, and the first real failure
@@ -242,4 +254,5 @@ jobs:
           (cd "${RUNNER_TEMP}" \
             && echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c - \
             && tar -xzf gitleaks.tar.gz gitleaks)
-          "${RUNNER_TEMP}/gitleaks" git --redact -v --no-banner --exit-code 1 .
+          "${RUNNER_TEMP}/gitleaks" git --redact -v --no-banner --exit-code 1 \
+            --log-opts="--full-history --diff-filter=tuxdb HEAD" .
