@@ -283,10 +283,11 @@ Two gitleaks scans, split by what each can afford to cover:
 | Secret scan, `_supply-chain.yml` | Every pull request, push and merge-queue run | Full history of `HEAD`: the PR's merge commit, the pushed commit, the queue commit | Yes, through `PR Validation` |
 | Secret sweep, `_secret-sweep.yml` | Daily, and on demand | Full history of every branch and tag on origin | No. A red scheduled run and a step summary |
 
-The PR-time scan reads `HEAD` only once crossroads-ci#143 is merged and a
-caller's pin includes it. Before that it reads every branch, which let one
-branch's false positive fail Secret scan on every open pull request. Narrowing
-it means a branch with no open pull request is never scanned by CI. The sweep
+Since crossroads-ci#143 (merge commit `fed441b`, 2026-12-05) the PR-time scan
+reads `HEAD` only, for any caller whose pin includes that commit. Before it,
+the scan read every branch, which let one branch's false positive fail Secret
+scan on every open pull request. Narrowing it means a branch with no open pull
+request is never scanned by CI. The sweep
 scans those branches again, daily, without gating anyone's pull request.
 
 The step summary lists each finding's rule, file and line, commit and
@@ -332,12 +333,19 @@ filing, so the workflow needs nothing beyond `contents: read`.
 **Rollout.** No consumer may be left with neither scan covering its non-PR
 branches:
 
-1. Merge this workflow. It changes nothing for any caller.
-2. Merge crossroads-ci#143, which narrows the PR-time scan to `HEAD`.
+1. crossroads-ci#143 merged first, as `fed441b`. This repository's own
+   PR-time scan has read `HEAD` only since then, and its own sweep starts when
+   this workflow merges. It is public with GitHub secret scanning on, so the
+   gap here is small. On 2026-12-05 every consumer still pinned
+   `_supply-chain.yml` before `fed441b` (crossroads-ui, hq and
+   crossroads-evolution at `7fbfa98`), so no consumer had the gap.
+2. Merge this workflow. It changes nothing for any caller.
 3. In each consumer, **one** pull request bumps the `_supply-chain.yml` pin to a
-   commit that includes #143 **and** adds the sweep caller above, pinned to a
-   commit that includes this workflow. Never bump the pin past #143 without
-   adding the caller in the same pull request.
+   commit that includes `fed441b` **and** adds the sweep caller above, pinned
+   to a commit that includes this workflow. Never bump the pin past `fed441b`
+   without adding the caller in the same pull request. To check a pin:
+   `git merge-base --is-ancestor fed441b <pin>` succeeds once the pin includes
+   #143.
 
 Order the consumers by exposure: the most branches without an open pull
 request first. Public repositories with GitHub secret scanning enabled go
@@ -894,11 +902,11 @@ Keep the receipt and PEM outside version control; never attach them to a PR.
   every leg it feeds, and let the gate pass on excused skips alone. List the
   filter job in `results` and keep it out of `allow-skipped`.
 - **The daily secret sweep covers what the PR-time scan does not.**
-  Once crossroads-ci#143 narrows `_supply-chain.yml` to the history of the
-  commit under test, a branch with no open pull request is never scanned by
-  CI. `_secret-sweep.yml` scans every branch daily and reports without gating.
+  Since crossroads-ci#143 (`fed441b`) narrowed `_supply-chain.yml` to the
+  history of the commit under test, a branch with no open pull request is
+  never scanned by CI. `_secret-sweep.yml` scans every branch daily and reports without gating.
   A consumer adds the sweep caller in the same pull request that bumps its
-  `_supply-chain.yml` pin past #143; see [Secret sweep](#secret-sweep).
+  `_supply-chain.yml` pin past `fed441b`; see [Secret sweep](#secret-sweep).
 - **The secret scan is not path-filtered.** Gating `_supply-chain.yml` on
   changed paths skips gitleaks along with everything else, and a credential
   pasted into a README is the ordinary case. Filter the lockfile legs with the
