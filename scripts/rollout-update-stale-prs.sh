@@ -201,6 +201,15 @@ ENVNAME=pr-updater
 SECRETS=(PR_UPDATER_APP_CLIENT_ID PR_UPDATER_APP_PRIVATE_KEY)
 
 TOTAL_STAGES=4
+# --new-install changes preparation guidance only; it cannot certify a legacy
+# migration or bypass the separate completion command.
+FIRST_INSTALL=0
+case "${2:-}" in
+  "") ;;
+  --new-install) FIRST_INSTALL=1 ;;
+  *) warn "Usage: scripts/rollout-update-stale-prs.sh [repository-name] [--new-install]"; exit 1 ;;
+esac
+[[ "$#" -le 2 ]] || { warn "Too many arguments."; exit 1; }
 
 # env_has_secret NAME: does the repository's environment hold it?
 env_has_secret() {
@@ -286,9 +295,12 @@ if (( need_install_page )); then
 fi
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
-stage "Create the main-only environment and put the credentials in it"
+stage "Prepare the main-only environment and replacement credentials"
 say "Environment '$ENVNAME' in $ORG/$ROLL_REPO, allowing deployments from main only."
 say "The two values go in as ENVIRONMENT secrets: not repository, not organisation."
+say "Use the replacement key shared by every consumer in this migration."
+say "Never reuse a key that was readable from repository or organisation secrets."
+note "This preparation writes missing values only; replace existing key secrets explicitly."
 printf '\n'
 need_values=0
 for s in "${SECRETS[@]}"; do env_has_secret "$s" || need_values=1; done
@@ -318,12 +330,13 @@ if (( need_values )); then
     done
     if [[ -n "$PU_PEM_PATH" ]]; then
       say "Found a key file for this App: $PU_PEM_PATH"
-      confirm "Use it?" || PU_PEM_PATH=""
+      confirm "Is this the replacement key, never exposed as a repository or org secret?" || PU_PEM_PATH=""
     fi
   fi
   if [[ -z "$PU_PEM_PATH" ]]; then
     open_url "https://github.com/organizations/$ORG/settings/apps/$APP_SLUG"
-    step "Private keys → Generate a private key (it downloads a .pem; existing keys keep working)."
+    step "Credentials → Key pairs → New key, unless you already have this migration's replacement PEM."
+    note "Keep old keys only until every consumer uses the replacement; then revoke them on GitHub."
     ask PU_PEM_PATH "Path to the .pem file, including the filename:"
   fi
   PU_PEM_PATH="${PU_PEM_PATH/#\~/$HOME}"
@@ -398,6 +411,26 @@ cat <<YAML
         secrets: inherit
 YAML
 printf '\n'
-note "Drop any 'with: runner-labels': that input no longer exists. After it merges: gh workflow run update-stale-prs.yml --repo $ORG/$ROLL_REPO --ref main"
-
-finish
+note "Drop any 'with: runner-labels': that input no longer exists."
+printf '\n'
+if (( ${#SKIPPED[@]} )); then
+  warn "Still to do by hand:"
+  for item in "${SKIPPED[@]}"; do note "  - $item"; done
+fi
+if (( FIRST_INSTALL && ! leftover )); then
+  say "First-install preparation complete; no legacy-key migration has been certified."
+  note "Use this path only when there is no legacy key to retire."
+  note "For existing or historical legacy exposure, the mandatory migration receipt still applies."
+  note "After the caller merges, verify it: gh workflow run update-stale-prs.yml --repo $ORG/$ROLL_REPO --ref main"
+else
+  warn "Migration pending: preparing this repository does not finish the App-key migration."
+  say "Inventory every App consumer and legacy fingerprint; distribute the replacement to all of them."
+  say "After checking replacement operation, revoke every legacy key in GitHub Credentials → Key pairs."
+  say "Then run the updater on main in EVERY consumer and keep a private revocation receipt."
+  note "After revocation: gh workflow run update-stale-prs.yml --repo $ORG/$ROLL_REPO --ref main"
+  say "Complete only with: node scripts/complete-pr-updater-migration.js /private/path/receipt.json"
+  note "For an initial setup without legacy keys, --new-install gives first-install guidance only."
+fi
+note "The updater can update eligible auto-merge PR branches and restart validation."
+note "README, 'Mandatory App-key migration completion', defines the receipt and owner attestations."
+printf '\n'
