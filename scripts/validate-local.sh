@@ -62,6 +62,9 @@ while read -r repo profile branch _; do
 done < governance/repositories.txt
 echo "  all fleet entries render"
 
+echo "gitleaks pins agree"
+scripts/check-gitleaks-pins.sh | sed 's/^/  /'
+
 echo "Composite actions parse"
 ruby -ryaml -e 'ARGV.each { |f| YAML.safe_load(File.read(f)) }' actions/*/action.yml
 # One file per invocation -- see the matching note in ci.yml: `node --check`
