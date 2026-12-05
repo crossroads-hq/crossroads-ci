@@ -314,22 +314,51 @@ gh workflow run branch-cleanup.yml --ref main -f apply=false
 gh workflow run runner-cleanup.yml --ref main -f apply=false
 ```
 
-Reports request read-only App tokens. Only an opted-in scheduled run requests
-write permissions and passes `APPLY=1` to the cleanup script. Unknown scheduled
-configuration fails rather than selecting destructive mode. The `main` job
-condition and the environment's branch restriction protect the ref; they do
+Reports use separate read-only GitHub Apps and literal environments:
+`maintenance-branch-report` and `maintenance-runner-report`. Both manual reports
+and schedules without an apply opt-in enter only the report job, with `APPLY=0`.
+Only exact authorized mode `1` on a schedule enters `maintenance-apps`, using the
+existing scheduled Apps with write permissions and `APPLY=1`. Unknown mode
+starts neither credential path; failed authorization prevents both. The `main`
+job condition and the environment's branch restriction protect the ref; they do
 not authorize an operator. No operator or team allowlist is defined here.
 
-**Rollout.** After merging the source change, an owner can use the report-only
-commands above to check both summaries and confirm that the mode job completes
-before the credential job starts. The App-key environment wizard already uses
-`apply=false` for both cleanup workflows and remains compatible. Review the
-existing scheduled opt-ins separately; leave them unchanged for this rollout.
-A future manual destructive mode requires an owner-approved operator policy
-and a fail-closed check before credential access, or an approved environment
-review policy. Configure and verify any such live policy as separate work.
-The source tests use fixtures; they do not establish live environment reviewer
-settings, App installation scope, or successful read-only token issuance.
+**Rollout requires configuration before merge.** An owner must first create and
+protect both report environments (branch `main` only, no tags), install two
+independent read-only Apps over the complete intended roster, and deliver their
+credential pairs through an approved secret-manager sync to the matching
+environment. Select report reviewer policy explicitly: requiring approval also
+holds unattended scheduled reports. Do not add reviewers to `maintenance-apps`
+or change its scheduled keys, sync or opt-ins. A workflow reference can create
+an empty unprotected environment; source references alone provide no protection.
+
+Do not reuse a scheduled App's private key or generate another key on that App:
+token downscoping does not reduce the private key's App capabilities. Inventory
+repository/organization fallback secrets and all secret-manager consumers before
+rollout. Report secret names must have no repository/organization copies, and
+write-capable keys must not be delivered to report environments. If sync
+capacity or installation coverage is unresolved, keep the source draft unmerged;
+do not broaden authentication scopes or fall back to a scheduled App or
+`GITHUB_TOKEN`.
+
+After separate approval of source release and read-only acceptance, use the
+report commands above on merged `main`. Confirm authorization completed before
+the report credential job, read-only App grants match the table below, and the
+report actually enumerated every intended repository/runner scope with `APPLY=0`.
+Missing/partial credentials fail; skipped, partial or unreadable enumeration is
+not acceptance. Fixture success alone does not prove live isolation. Never test
+destructive permissions by deleting a resource. Leave schedules unchanged.
+
+The existing `rollout-app-key-environments.sh` wizard remains scoped to the
+three older Apps. Do not use it to provision report Apps or validate scheduled
+App credentials: its cleanup `apply=false` dispatches now exercise report Apps.
+A scheduled-key migration needs its own acceptance plan; do not dispatch apply
+to compensate. A source rollback must retain manual report-only policy. Returning
+reports to shared write-capable keys requires explicit owner risk acceptance;
+prefer repairing report configuration. Historical runs rerun their original SHA
+and can retain the earlier shared-key path; reconcile those consumers separately.
+Fleet drift audit remains in
+`maintenance-apps`, so this isolates cleanup reports, not the whole environment.
 
 By hand, `scripts/clean-branches.sh` remains a dry run and
 `APPLY=1 scripts/clean-branches.sh` deletes using the caller's own credentials.
@@ -355,25 +384,25 @@ run of it, and the weekly runner cleanup, as launchd agents; see
 [runner-host/README.md](runner-host/README.md#on-a-mac). It needs only `git` and
 runs on macOS's bash 3.2.
 
-**Two GitHub Apps, one secret pair each**, delivered by Infisical like the
-others and never set by hand. Neither exists yet; both are created by an
-organization owner:
+**Separate report and scheduled Apps**, one secret pair per App, delivered only
+through the approved secret manager. Proposed report App names are owner
+selectable; environment and secret names below are the source contract.
 
-| App | Secrets | Permissions | Installed on |
-|---|---|---|---|
-| `crossroads-ci-branch-cleaner` | `BRANCH_CLEANER_APP_CLIENT_ID`, `BRANCH_CLEANER_APP_PRIVATE_KEY` | Contents: write, Pull requests: read, Metadata: read | The repositories in `governance/repositories.txt` |
-| `crossroads-ci-runner-cleaner` | `RUNNER_CLEANER_APP_CLIENT_ID`, `RUNNER_CLEANER_APP_PRIVATE_KEY` | Administration: write (repository), Self-hosted runners: write (organization), Metadata: read | The same repositories |
+| App / purpose | Environment | Secret prefix (suffixes `_CLIENT_ID`, `_PRIVATE_KEY`) | Permissions | Installation coverage |
+|---|---|---|---|---|
+| `crossroads-ci-branch-report` (proposed) | `maintenance-branch-report` | `BRANCH_REPORT_APP` | Contents: read, Pull requests: read, Metadata: read | Approved repositories in `governance/repositories.txt` |
+| `crossroads-ci-runner-report` (proposed) | `maintenance-runner-report` | `RUNNER_REPORT_APP` | Administration: read (repository), Self-hosted runners: read (organization), Metadata: read | Approved roster repositories and each roster organization runner scope |
+| `crossroads-ci-branch-cleaner` (scheduled) | `maintenance-apps` | `BRANCH_CLEANER_APP` | Contents: write, Pull requests: read, Metadata: read | Existing approved roster coverage |
+| `crossroads-ci-runner-cleaner` (scheduled) | `maintenance-apps` | `RUNNER_CLEANER_APP` | Administration: write (repository), Self-hosted runners: write (organization), Metadata: read | Existing approved repository and organization coverage |
 
-They are separate because runner administration is a much larger permission
-than deleting a branch. With neither secret of an App set, and its apply
-variable (`BRANCH_CLEANUP_APPLY` / `RUNNER_CLEANUP_APPLY`) not `true`, its
-workflow skips with a notice in the job summary, so nothing goes red before the
-App exists. With only one of the two set, or with neither when the authorized
-schedule applies (the App is then expected to exist, and a broken secret sync
-must not become green runs that clean nothing), it fails and names what is
-missing. It never falls back to `GITHUB_TOKEN`, which sees only this repository.
-The rulesets already forbid deleting `main`, and `v*` tags on `full+tags`
-repositories, as a second line of defence.
+Branch and runner Apps remain separate because runner administration is broader
+than branch access. Both secrets must be configured for any admitted credential
+job; missing or partial setup fails before token creation. There is no
+`GITHUB_TOKEN` fallback, which would cover only this repository. Report token
+requests retain full installation coverage, so the installation allowlist must
+be approved and checked against the roster. Organization runner permissions
+cannot be narrowed by selecting fewer repositories. The existing branch and
+runner cleanup safeguards remain unchanged.
 
 ### Stale PR updates
 
@@ -491,8 +520,8 @@ cleaner Administration write, on every fleet repository. This repository is
 public, and a repository secret is readable by a workflow run from **any
 branch** of it, including one that deletes the `if: github.ref == 'refs/heads/main'`
 guard from its own copy of the file. So each job now names an environment,
-whose deployment-branch policy allows `main` only. All three name the same
-environment, `maintenance-apps`, so one Infisical sync (`ci-maintenance-apps-prod`,
+whose deployment-branch policy allows `main` only. Fleet audit and the two scheduled-apply jobs name
+`maintenance-apps`, so one Infisical sync (`ci-maintenance-apps-prod`,
 folder `/ci/maintenance-apps`) delivers all six secrets. Infisical's plan limits how
 many syncs there can be, and one sync maps one folder to one environment. The
 cost is that a job in this environment can read the other two Apps' keys, which
@@ -501,14 +530,19 @@ only code on `main` can do:
 | Workflow | Environment | Secrets |
 | --- | --- | --- |
 | `fleet-drift-audit.yml` | `maintenance-apps` | `FLEET_AUDIT_APP_CLIENT_ID`, `FLEET_AUDIT_APP_PRIVATE_KEY` |
-| `branch-cleanup.yml` | `maintenance-apps` | `BRANCH_CLEANER_APP_CLIENT_ID`, `BRANCH_CLEANER_APP_PRIVATE_KEY` |
-| `runner-cleanup.yml` | `maintenance-apps` | `RUNNER_CLEANER_APP_CLIENT_ID`, `RUNNER_CLEANER_APP_PRIVATE_KEY` |
+| `branch-cleanup.yml` scheduled apply | `maintenance-apps` | `BRANCH_CLEANER_APP_CLIENT_ID`, `BRANCH_CLEANER_APP_PRIVATE_KEY` |
+| `runner-cleanup.yml` scheduled apply | `maintenance-apps` | `RUNNER_CLEANER_APP_CLIENT_ID`, `RUNNER_CLEANER_APP_PRIVATE_KEY` |
 
-Naming an environment is compatible with what runs today: until the environment
-holds the secrets, the repository-level copies the Infisical sync `ci-ci-prod`
-delivers still resolve, and an environment secret overrides a repository secret
-of the same name. GitHub creates a missing environment empty and with no policy,
-so the protection starts only when the owner does the rest:
+Cleanup reports use the separate report environments described under "Weekly
+cleanup". Fleet audit deliberately retains this shared environment and can still
+access its other keys. The historical migration procedure below applies only to
+the three older Apps; its manual cleanup checks no longer prove scheduled-key
+function. It is not the report rollout procedure.
+
+Same-name repository and organization secrets can resolve when an environment
+secret is absent. GitHub creates a missing environment empty and with no policy;
+these fallbacks must be inventoried before any separately approved migration:
+
 
 1. Create the environment with the `main`-only policy (the commands under
    "In other fleet repositories" create `pr-updater` the same way; use the
