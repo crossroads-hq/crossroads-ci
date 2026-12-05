@@ -297,9 +297,15 @@ revoked and rotated first: deleting the branch does not unleak it. A false
 positive goes in `.gitleaksignore` on the default branch, which is the config
 the sweep reads. A finished branch can also just be deleted.
 
-A run fails as "scan did not complete" when gitleaks errors or scans only part
-of the history. Exit status alone cannot tell those cases apart from a leak,
-so the workflow also reads gitleaks' report and log.
+A run fails as "scan did not complete" when gitleaks errors, scans only part
+of the history, or logs an error: gitleaks 8.30.1 can log a git error (a
+malformed `.gitattributes`, for one) and still exit 0 with an empty report.
+Exit status alone cannot tell those cases apart from a leak or from a clean
+scan, so the workflow also reads gitleaks' report and log.
+
+The sweep always checks out the default branch, even when dispatched from
+another ref, so `.gitleaks.toml`, `.gitleaksignore` and `.gitattributes` come
+from the default branch and a branch cannot exempt itself.
 
 Caller, in each fleet repository, as its own workflow file. Never add it as a
 job of the `PR Validation` workflow, and never make it a required check:
