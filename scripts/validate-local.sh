@@ -46,6 +46,12 @@ echo "Runner host tests"
 node --test runner-host/*.test.js
 echo "  runner host tests pass"
 
+# ci.yml runs these right after the runner host tests; the preflight once
+# skipped them, so a scripts/ change could pass here and fail in CI.
+echo "Fleet script tests"
+node --test scripts/*.test.js
+echo "  fleet script tests pass"
+
 echo "Governance profiles parse and render"
 for f in governance/*.json; do jq empty "$f"; done
 while read -r repo profile branch _; do
