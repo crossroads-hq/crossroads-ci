@@ -10,8 +10,8 @@
 #
 # Rollout: the scheduled run only deletes when the repository variable
 # BRANCH_CLEANUP_APPLY is "true". Until then it lists what it would delete in
-# the job summary. Set the variable after reading one such summary. A manual run
-# deletes only when its `apply` input is ticked.
+# the job summary. Set the variable after reading one such summary.
+# Manual runs are report-only; requests with `apply: true` fail before the credential job starts.
 name: Branch cleanup
 
 on:
@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       apply:
-        description: Delete the branches (otherwise only list them)
+        description: Must remain false; manual runs only report (true is rejected)
         type: boolean
         default: false
 
@@ -34,10 +34,32 @@ permissions:
   contents: read
 
 jobs:
+  # No maintenance environment or App secrets here. Failure prevents the
+  # credential job from starting, including for re-runs of a manual request.
+  authorize:
+    name: Select maintenance mode
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apply: ${{ steps.mode.outputs.apply }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the authorized maintenance mode
+        id: mode
+        env:
+          DISPATCH_APPLY: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.apply) || 'null' }}
+          SCHEDULE_APPLY: ${{ vars.BRANCH_CLEANUP_APPLY }}
+        run: bash scripts/maintenance-mode.sh
+
   clean:
+    needs: authorize
     name: Branch cleanup
-    # A write-capable token: never from a branch other than the one that holds
-    # the reviewed script.
+    # Main-only protects the reviewed ref; authorize separately limits mode.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -64,8 +86,8 @@ jobs:
       #
       # Neither secret set means the App has not been created yet: the run skips
       # with a notice rather than going red every Sunday. Exactly one set is a
-      # half-finished setup, and that fails. Once BRANCH_CLEANUP_APPLY is "true", or a manual
-      # run ticks apply, the App is expected to exist, so missing secrets then fail
+      # half-finished setup, and that fails. When the authorized schedule applies,
+      # the App is expected to exist, so missing secrets then fail
       # too: a sync that empties them must not turn into weeks of green runs that
       # clean nothing.
       - name: Check the branch-cleaner App credentials are configured
@@ -74,8 +96,8 @@ jobs:
           # Presence only; the values never reach this step.
           CLIENT_ID_SET: ${{ secrets.BRANCH_CLEANER_APP_CLIENT_ID != '' }}
           KEY_SET: ${{ secrets.BRANCH_CLEANER_APP_PRIVATE_KEY != '' }}
-          # Deletion is expected: the variable is on, or a manual run ticked apply.
-          APPLY_ENABLED: ${{ vars.BRANCH_CLEANUP_APPLY == 'true' || (github.event_name == 'workflow_dispatch' && inputs.apply) }}
+          # Only an opted-in schedule expects deletion credentials.
+          APPLY_ENABLED: ${{ needs.authorize.outputs.apply == '1' }}
         run: |
           if [ "$CLIENT_ID_SET" != "true" ] && [ "$KEY_SET" != "true" ] && [ "$APPLY_ENABLED" != "true" ]; then
             {
@@ -105,9 +127,9 @@ jobs:
           echo "configured=true" >> "$GITHUB_OUTPUT"
 
       # No `repositories`: the token covers every repository the App is
-      # installed on, and the script walks the roster. Contents write is what
-      # deleting a ref takes; pull requests are only read, to see which branches
-      # are still in use.
+      # installed on, and the script walks the roster. Reports request read-only
+      # permissions; only an opted-in schedule gets Contents write to delete
+      # refs. Pull requests are only read, to see which branches are in use.
       - name: Mint a token for the cleanup
         id: cleaner-token
         if: steps.creds.outputs.configured == 'true'
@@ -116,7 +138,7 @@ jobs:
           client-id: ${{ secrets.BRANCH_CLEANER_APP_CLIENT_ID }}
           private-key: ${{ secrets.BRANCH_CLEANER_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          permission-contents: write
+          permission-contents: ${{ needs.authorize.outputs.apply == '1' && 'write' || 'read' }}
           permission-pull-requests: read
           permission-metadata: read
 
@@ -124,5 +146,5 @@ jobs:
         if: steps.creds.outputs.configured == 'true'
         env:
           GH_TOKEN: ${{ steps.cleaner-token.outputs.token }}
-          APPLY: ${{ ((github.event_name == 'schedule' && vars.BRANCH_CLEANUP_APPLY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.apply)) && '1' || '0' }}
+          APPLY: ${{ needs.authorize.outputs.apply }}
         run: bash scripts/clean-branches.sh

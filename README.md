@@ -300,10 +300,40 @@ there.
 **Switching it on.** A scheduled run only deletes when the repository variable
 `BRANCH_CLEANUP_APPLY` is `true`, and only removes runner registrations when
 `RUNNER_CLEANUP_APPLY` is `true`. Until then each run lists what it would do in
-the job summary. Read one summary, then set the variable. A manual run
-(Actions, Run workflow) acts only if its `apply` box is ticked. By hand:
-`scripts/clean-branches.sh` is a dry run, `APPLY=1 scripts/clean-branches.sh`
-deletes.
+the job summary. Read one summary before the owner enables a scheduled
+cleanup. These variables remain the existing scheduled opt-in; this change
+does not enable either one.
+
+**Manual runs are report-only.** Run from `main` with `apply=false` (the default).
+`apply=true` is rejected in a separate job before the job with maintenance
+credentials can start. Missing or malformed manual mode is rejected too. For
+example:
+
+```sh
+gh workflow run branch-cleanup.yml --ref main -f apply=false
+gh workflow run runner-cleanup.yml --ref main -f apply=false
+```
+
+Reports request read-only App tokens. Only an opted-in scheduled run requests
+write permissions and passes `APPLY=1` to the cleanup script. Unknown scheduled
+configuration fails rather than selecting destructive mode. The `main` job
+condition and the environment's branch restriction protect the ref; they do
+not authorize an operator. No operator or team allowlist is defined here.
+
+**Rollout.** After merging the source change, an owner can use the report-only
+commands above to check both summaries and confirm that the mode job completes
+before the credential job starts. The App-key environment wizard already uses
+`apply=false` for both cleanup workflows and remains compatible. Review the
+existing scheduled opt-ins separately; leave them unchanged for this rollout.
+A future manual destructive mode requires an owner-approved operator policy
+and a fail-closed check before credential access, or an approved environment
+review policy. Configure and verify any such live policy as separate work.
+The source tests use fixtures; they do not establish live environment reviewer
+settings, App installation scope, or successful read-only token issuance.
+
+By hand, `scripts/clean-branches.sh` remains a dry run and
+`APPLY=1 scripts/clean-branches.sh` deletes using the caller's own credentials.
+The workflow mode gate does not change the local scripts' interface.
 
 **Offline runners are a judgement call.** GitHub reports a runner as offline,
 never for how long, and a host that is merely down looks like a retired one;
@@ -338,10 +368,10 @@ They are separate because runner administration is a much larger permission
 than deleting a branch. With neither secret of an App set, and its apply
 variable (`BRANCH_CLEANUP_APPLY` / `RUNNER_CLEANUP_APPLY`) not `true`, its
 workflow skips with a notice in the job summary, so nothing goes red before the
-App exists. With only one of the two set, or with neither once the apply variable
-is `true` or a manual run ticks `apply` (the App is then expected to exist, and a
-broken secret sync must not become green runs that clean nothing), it fails and
-names what is missing. It never falls back to `GITHUB_TOKEN`, which sees only this repository.
+App exists. With only one of the two set, or with neither when the authorized
+schedule applies (the App is then expected to exist, and a broken secret sync
+must not become green runs that clean nothing), it fails and names what is
+missing. It never falls back to `GITHUB_TOKEN`, which sees only this repository.
 The rulesets already forbid deleting `main`, and `v*` tags on `full+tags`
 repositories, as a second line of defence.
 
