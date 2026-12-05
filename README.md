@@ -32,6 +32,7 @@ Here, the JSON profiles are the only copy.
 | `governance/tag-ruleset.json` | `v*` release tags immutable, for repositories that publish from a tag push. |
 | `governance/ruleset-merge-queue.json` | A merge queue on the default branch: the one **repo-level** ruleset the fleet allows, on the repositories in `governance/merge-queue-repositories.txt` — see [Merge queue](#merge-queue). Added on top of the tier ruleset, not instead of it. |
 | `scripts/apply-fleet.sh` | Apply every profile. **Dry-run by default**; `APPLY=1` mutates. |
+| `scripts/check-gitleaks-pins.sh` | Fail when `_supply-chain.yml` and `_secret-sweep.yml` disagree on the gitleaks version or checksum. Run by CI's "Scripts and profiles" job and by `scripts/validate-local.sh`. |
 | `scripts/verify-pins.sh` | Report which control-plane version each fleet repository pins, and what bumping would bring. Exit 1 on anything **uncheckable** — a pin naming a commit this repo lacks, a repository whose workflows could not be read, or a gate-requiring profile with no workflows. `STRICT=1` also fails on anything **not current** — behind, unpinned, or diverged from the base — or still addressing the pre-migration owner, which is counted separately so one pin cannot land in both totals. |
 | `scripts/verify-org-rulesets.sh` | Prove the **org** rulesets still match the checked-in profiles: rules, parameters, enforcement, bypass, and what each targets. Exit 1 on drift or on anything uncheckable. Compares substance, not `name`/`conditions` — those differ from the profiles by migration, not drift. |
 | `scripts/audit-fleet-drift.sh` | Report what escapes org governance: unclassified or unlisted repositories, repo-level rulesets, merge settings, shadowed secrets, identity runner selectors, abandoned control-plane pins. Exit 1 on any MUST FIX. Runs weekly as `.github/workflows/fleet-drift-audit.yml`; see [Fleet drift audit](#fleet-drift-audit). |
@@ -39,7 +40,7 @@ Here, the JSON profiles are the only copy.
 | `scripts/clean-runners.sh` | List, and with `APPLY=1` remove, offline self-hosted runner registrations. Runs weekly as `.github/workflows/runner-cleanup.yml`; see [Weekly cleanup](#weekly-cleanup). |
 | `scripts/clean-worktrees.sh` | For a developer machine, not scheduled: find git worktrees whose remote branch is gone or whose branch is merged, and with `APPLY=1` remove them and their branches. Never touches a dirty, locked, detached, current or main worktree. **Dry-run by default**; see [Weekly cleanup](#weekly-cleanup). |
 | `scripts/update-stale-prs.sh` | Update open, non-draft, same-repository PRs that have auto-merge enabled and are behind their base, optionally only the oldest `MAX_UPDATES` of them. Exit 1 if the PR list may be truncated, a PR's state is unreadable, or an update fails for a reason other than a conflict or race. Runs on every push to main as `.github/workflows/update-stale-prs.yml`; see [Stale PR updates](#stale-pr-updates). |
-| `scripts/rollout-app-key-environments.sh` | Wizard for the owner steps of moving one of the fleet-audit, branch-cleaner or runner-cleaner Apps' keys out of this repository's secrets into a main-only environment: generate a fresh key, set the environment secrets, prove a run from `main`, retire the repository copies and the old key. Needs the workflow to name the environment first; see "Keys of the other three Apps". |
+| `scripts/rollout-app-key-environments.sh` | Owner migration wizard for `fleet-audit` only. Refuses `branch-cleaner` and `runner-cleaner` before GitHub access or credential changes: manual reports no longer verify scheduled cleaner keys. Cleaner migrations need a separate acceptance plan; see "Keys of the other three Apps". |
 | `scripts/resolve-conflicts.sh` | Resolve the conflicts on a `needs-rebase` PR with Claude, on demand and locally: merge the base into the head in a scratch worktree, validate, push a signed merge commit. Never force-pushes; never touches forks. See [Resolving conflicts](#resolving-conflicts). |
 | `scripts/merge-ready.js` | Read-only: is a pull request, or the whole stack it belongs to, ready? `node scripts/merge-ready.js --repo OWNER/NAME --pr N`. For each pull request, on the commit at the top of its branch: it contains the tip of its base (`main` or the pull request below), that exact commit was reviewed (Codex, the Claude fallback, or a person's approval; a usage-limit notice is not a review), every review thread is resolved, and the required check passed. A draft with the first three is `READY TO MARK READY`, so the long build runs once on a reviewed commit; with all four and not a draft it is `MERGEABLE`. A fix pushed after a review is a new commit and needs its own review. Anything GitHub did not answer counts as not ready. Exit 0 only when every pull request in the stack is one of those two. |
 | `scripts/validate-local.sh` | Preflight CI checks locally before push (~30s; optional actionlint/zizmor). |
@@ -49,6 +50,7 @@ Here, the JSON profiles are the only copy.
 | `actions/update-stale-prs` | Runs `scripts/update-stale-prs.sh` from the pinned commit of this repository. The vehicle for the reusable updater: the script travels inside an action that callers pin by SHA, so they run exactly the reviewed commit. |
 | `actions/setup-node-fleet` | Pinned setup-node + npm cache + `npm ci`. |
 | `.github/workflows/_supply-chain.yml` | Reusable: dependency review, OSV scan, gitleaks, optional npm audit. |
+| `.github/workflows/_secret-sweep.yml` | Reusable, scheduled: gitleaks over every branch on origin. Reports by a red run and a step summary; never a required check. Called daily here by `.github/workflows/secret-sweep.yml`; see [Secret sweep](#secret-sweep). |
 | `.github/workflows/_ai-review.yml` | Reusable: waits for a current-head Codex automatic review, then runs Claude Sonnet only after the bounded wait or when Codex status cannot be verified. Reads the Claude fallback contract from the **base** ref, so a PR cannot rewrite the rules it is judged by. Keeps the model transcript redacted while surfacing a capped, credential-redacted terminal message for pre-inference API failures. This repository does not call it: it is public, and the fleet's `ANTHROPIC_API_KEY` is not shared with it (2026-10-16), so Codex's automatic review is the only reviewer here. |
 | `.github/workflows/_ai-review-admission.yml` | Dormant opt-in AI admission entry generated from the unchanged reviewer. Defaults OFF, fixed self-hosted root/heavy selectors, exact Story 6 preflights, no enrolled callers. [Contract and enrollment blocker](docs/ci-admission-ai.md). |
 | `.github/workflows/_update-stale-prs.yml` | Reusable: mint the PR-updater App token for the calling repository and run `actions/update-stale-prs`, keeping its auto-merge PRs current. See [Stale PR updates](#stale-pr-updates). |
@@ -273,6 +275,89 @@ This repository is public, so fleet repositories can use its actions and
 workflows. (It was private when this was written; the check for a private
 repository was `gh api repos/crossroads-hq/crossroads-ci/actions/permissions/access`.)
 
+### Secret sweep
+
+Two gitleaks scans, split by what each can afford to cover:
+
+| Scan | When | Scope | Blocks |
+|---|---|---|---|
+| Secret scan, `_supply-chain.yml` | Every pull request, push and merge-queue run | Full history of `HEAD`: the PR's merge commit, the pushed commit, the queue commit | Yes, through `PR Validation` |
+| Secret sweep, `_secret-sweep.yml` | Daily, and on demand | Full history of every branch and tag on origin | No. A red scheduled run and a step summary |
+
+Since crossroads-ci#143 (merge commit `fed441b`, 2026-12-05) the PR-time scan
+reads `HEAD` only, for any caller whose pin includes that commit. Before it,
+the scan read every branch, which let one branch's false positive fail Secret
+scan on every open pull request. Narrowing it means a branch with no open pull
+request is never scanned by CI. The sweep
+scans those branches again, daily, without gating anyone's pull request.
+
+The step summary lists each finding's rule, file and line, commit and
+fingerprint, and **the branches that contain the commit**. A real credential is
+revoked and rotated first: deleting the branch does not unleak it. A false
+positive goes in `.gitleaksignore` on the default branch, which is the config
+the sweep reads. A finished branch can also just be deleted.
+
+A run fails as "scan did not complete" when gitleaks errors, scans only part
+of the history, or logs an error: gitleaks 8.30.1 can log a git error (a
+malformed `.gitattributes`, for one) and still exit 0 with an empty report.
+Exit status alone cannot tell those cases apart from a leak or from a clean
+scan, so the workflow also reads gitleaks' report and log.
+
+The sweep always checks out the default branch, even when dispatched from
+another ref, so `.gitleaks.toml`, `.gitleaksignore` and `.gitattributes` come
+from the default branch and a branch cannot exempt itself.
+
+Caller, in each fleet repository, as its own workflow file. Never add it as a
+job of the `PR Validation` workflow, and never make it a required check:
+
+```yaml
+# .github/workflows/secret-sweep.yml
+name: Secret sweep
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+concurrency:
+  group: secret-sweep
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  sweep:
+    uses: crossroads-hq/crossroads-ci/.github/workflows/_secret-sweep.yml@<commit-sha> # <release or provenance>
+    permissions:
+      contents: read
+    # Optional. Private repositories may use the self-hosted fleet to save paid
+    # minutes; the target must be Linux X64.
+    # with:
+    #   runner-labels: '["self-hosted","Linux","X64","light"]'
+```
+
+GitHub notifies the user who last changed a workflow's `cron` line when a
+scheduled run fails. The red run itself is the record. There is no issue
+filing, so the workflow needs nothing beyond `contents: read`.
+
+**Rollout.** No consumer may be left with neither scan covering its non-PR
+branches:
+
+1. crossroads-ci#143 merged first, as `fed441b`. This repository's own
+   PR-time scan has read `HEAD` only since then, and its own sweep starts when
+   this workflow merges. It is public with GitHub secret scanning on, so the
+   gap here is small. On 2026-12-05 every consumer still pinned
+   `_supply-chain.yml` before `fed441b` (crossroads-ui, hq and
+   crossroads-evolution at `7fbfa98`), so no consumer had the gap.
+2. Merge this workflow. It changes nothing for any caller.
+3. In each consumer, **one** pull request bumps the `_supply-chain.yml` pin to a
+   commit that includes `fed441b` **and** adds the sweep caller above, pinned
+   to a commit that includes this workflow. Never bump the pin past `fed441b`
+   without adding the caller in the same pull request. To check a pin:
+   `git merge-base --is-ancestor fed441b <pin>` succeeds once the pin includes
+   #143.
+
+Order the consumers by exposure: the most branches without an open pull
+request first. Public repositories with GitHub secret scanning enabled go
+last, because it already reads all their branches.
+
 ### Weekly cleanup
 
 Three jobs keep the fleet tidy. All are dry-run until switched on, and none of
@@ -314,22 +399,53 @@ gh workflow run branch-cleanup.yml --ref main -f apply=false
 gh workflow run runner-cleanup.yml --ref main -f apply=false
 ```
 
-Reports request read-only App tokens. Only an opted-in scheduled run requests
-write permissions and passes `APPLY=1` to the cleanup script. Unknown scheduled
-configuration fails rather than selecting destructive mode. The `main` job
-condition and the environment's branch restriction protect the ref; they do
+Reports use separate read-only GitHub Apps and literal environments:
+`maintenance-branch-report` and `maintenance-runner-report`. Both manual reports
+and schedules without an apply opt-in enter only the report job, with `APPLY=0`.
+Only exact authorized mode `1` on a schedule enters `maintenance-apps`, using the
+existing scheduled Apps with write permissions and `APPLY=1`. Unknown mode
+starts neither credential path; failed authorization prevents both. The `main`
+job condition and the environment's branch restriction protect the ref; they do
 not authorize an operator. No operator or team allowlist is defined here.
 
-**Rollout.** After merging the source change, an owner can use the report-only
-commands above to check both summaries and confirm that the mode job completes
-before the credential job starts. The App-key environment wizard already uses
-`apply=false` for both cleanup workflows and remains compatible. Review the
-existing scheduled opt-ins separately; leave them unchanged for this rollout.
-A future manual destructive mode requires an owner-approved operator policy
-and a fail-closed check before credential access, or an approved environment
-review policy. Configure and verify any such live policy as separate work.
-The source tests use fixtures; they do not establish live environment reviewer
-settings, App installation scope, or successful read-only token issuance.
+**Rollout requires configuration before merge.** An owner must first create and
+protect both report environments (branch `main` only, no tags), install two
+independent read-only Apps over the complete intended roster, and deliver their
+credential pairs through an approved secret-manager sync to the matching
+environment. Select report reviewer policy explicitly: requiring approval also
+holds unattended scheduled reports. Do not add reviewers to `maintenance-apps`
+or change its scheduled keys, sync or opt-ins. A workflow reference can create
+an empty unprotected environment; source references alone provide no protection.
+
+Do not reuse a scheduled App's private key or generate another key on that App:
+token downscoping does not reduce the private key's App capabilities. Inventory
+repository/organization fallback secrets and all secret-manager consumers before
+rollout. Report secret names must have no repository/organization copies, and
+write-capable keys must not be delivered to report environments. If sync
+capacity or installation coverage is unresolved, keep the source draft unmerged;
+do not broaden authentication scopes or fall back to a scheduled App or
+`GITHUB_TOKEN`.
+
+After separate approval of source release and read-only acceptance, use the
+report commands above on merged `main`. Confirm authorization completed before
+the report credential job, read-only App grants match the table below, and the
+report actually enumerated every intended repository/runner scope with `APPLY=0`.
+Missing/partial credentials fail; skipped, partial or unreadable enumeration is
+not acceptance. Fixture success alone does not prove live isolation. Never test
+destructive permissions by deleting a resource. Leave schedules unchanged.
+
+The `rollout-app-key-environments.sh` wizard supports `fleet-audit` only. It
+refuses `branch-cleaner` and `runner-cleaner` before any GitHub access or
+credential changes, including interactive or saved selections. Manual cleanup
+`apply=false` reports exercise report Apps and cannot verify scheduled cleaner
+keys. Report provisioning and scheduled-key migration each need their own
+approved plan; do not dispatch apply to compensate. A source rollback must retain
+manual report-only policy. Returning
+reports to shared write-capable keys requires explicit owner risk acceptance;
+prefer repairing report configuration. Historical runs rerun their original SHA
+and can retain the earlier shared-key path; reconcile those consumers separately.
+Fleet drift audit remains in
+`maintenance-apps`, so this isolates cleanup reports, not the whole environment.
 
 By hand, `scripts/clean-branches.sh` remains a dry run and
 `APPLY=1 scripts/clean-branches.sh` deletes using the caller's own credentials.
@@ -355,25 +471,25 @@ run of it, and the weekly runner cleanup, as launchd agents; see
 [runner-host/README.md](runner-host/README.md#on-a-mac). It needs only `git` and
 runs on macOS's bash 3.2.
 
-**Two GitHub Apps, one secret pair each**, delivered by Infisical like the
-others and never set by hand. Neither exists yet; both are created by an
-organization owner:
+**Separate report and scheduled Apps**, one secret pair per App, delivered only
+through the approved secret manager. Proposed report App names are owner
+selectable; environment and secret names below are the source contract.
 
-| App | Secrets | Permissions | Installed on |
-|---|---|---|---|
-| `crossroads-ci-branch-cleaner` | `BRANCH_CLEANER_APP_CLIENT_ID`, `BRANCH_CLEANER_APP_PRIVATE_KEY` | Contents: write, Pull requests: read, Metadata: read | The repositories in `governance/repositories.txt` |
-| `crossroads-ci-runner-cleaner` | `RUNNER_CLEANER_APP_CLIENT_ID`, `RUNNER_CLEANER_APP_PRIVATE_KEY` | Administration: write (repository), Self-hosted runners: write (organization), Metadata: read | The same repositories |
+| App / purpose | Environment | Secret prefix (suffixes `_CLIENT_ID`, `_PRIVATE_KEY`) | Permissions | Installation coverage |
+|---|---|---|---|---|
+| `crossroads-ci-branch-report` (proposed) | `maintenance-branch-report` | `BRANCH_REPORT_APP` | Contents: read, Pull requests: read, Metadata: read | Approved repositories in `governance/repositories.txt` |
+| `crossroads-ci-runner-report` (proposed) | `maintenance-runner-report` | `RUNNER_REPORT_APP` | Administration: read (repository), Self-hosted runners: read (organization), Metadata: read | Approved roster repositories and each roster organization runner scope |
+| `crossroads-ci-branch-cleaner` (scheduled) | `maintenance-apps` | `BRANCH_CLEANER_APP` | Contents: write, Pull requests: read, Metadata: read | Existing approved roster coverage |
+| `crossroads-ci-runner-cleaner` (scheduled) | `maintenance-apps` | `RUNNER_CLEANER_APP` | Administration: write (repository), Self-hosted runners: write (organization), Metadata: read | Existing approved repository and organization coverage |
 
-They are separate because runner administration is a much larger permission
-than deleting a branch. With neither secret of an App set, and its apply
-variable (`BRANCH_CLEANUP_APPLY` / `RUNNER_CLEANUP_APPLY`) not `true`, its
-workflow skips with a notice in the job summary, so nothing goes red before the
-App exists. With only one of the two set, or with neither when the authorized
-schedule applies (the App is then expected to exist, and a broken secret sync
-must not become green runs that clean nothing), it fails and names what is
-missing. It never falls back to `GITHUB_TOKEN`, which sees only this repository.
-The rulesets already forbid deleting `main`, and `v*` tags on `full+tags`
-repositories, as a second line of defence.
+Branch and runner Apps remain separate because runner administration is broader
+than branch access. Both secrets must be configured for any admitted credential
+job; missing or partial setup fails before token creation. There is no
+`GITHUB_TOKEN` fallback, which would cover only this repository. Report token
+requests retain full installation coverage, so the installation allowlist must
+be approved and checked against the roster. Organization runner permissions
+cannot be narrowed by selecting fewer repositories. The existing branch and
+runner cleanup safeguards remain unchanged.
 
 ### Stale PR updates
 
@@ -491,8 +607,8 @@ cleaner Administration write, on every fleet repository. This repository is
 public, and a repository secret is readable by a workflow run from **any
 branch** of it, including one that deletes the `if: github.ref == 'refs/heads/main'`
 guard from its own copy of the file. So each job now names an environment,
-whose deployment-branch policy allows `main` only. All three name the same
-environment, `maintenance-apps`, so one Infisical sync (`ci-maintenance-apps-prod`,
+whose deployment-branch policy allows `main` only. Fleet audit and the two scheduled-apply jobs name
+`maintenance-apps`, so one Infisical sync (`ci-maintenance-apps-prod`,
 folder `/ci/maintenance-apps`) delivers all six secrets. Infisical's plan limits how
 many syncs there can be, and one sync maps one folder to one environment. The
 cost is that a job in this environment can read the other two Apps' keys, which
@@ -501,30 +617,39 @@ only code on `main` can do:
 | Workflow | Environment | Secrets |
 | --- | --- | --- |
 | `fleet-drift-audit.yml` | `maintenance-apps` | `FLEET_AUDIT_APP_CLIENT_ID`, `FLEET_AUDIT_APP_PRIVATE_KEY` |
-| `branch-cleanup.yml` | `maintenance-apps` | `BRANCH_CLEANER_APP_CLIENT_ID`, `BRANCH_CLEANER_APP_PRIVATE_KEY` |
-| `runner-cleanup.yml` | `maintenance-apps` | `RUNNER_CLEANER_APP_CLIENT_ID`, `RUNNER_CLEANER_APP_PRIVATE_KEY` |
+| `branch-cleanup.yml` scheduled apply | `maintenance-apps` | `BRANCH_CLEANER_APP_CLIENT_ID`, `BRANCH_CLEANER_APP_PRIVATE_KEY` |
+| `runner-cleanup.yml` scheduled apply | `maintenance-apps` | `RUNNER_CLEANER_APP_CLIENT_ID`, `RUNNER_CLEANER_APP_PRIVATE_KEY` |
 
-Naming an environment is compatible with what runs today: until the environment
-holds the secrets, the repository-level copies the Infisical sync `ci-ci-prod`
-delivers still resolve, and an environment secret overrides a repository secret
-of the same name. GitHub creates a missing environment empty and with no policy,
-so the protection starts only when the owner does the rest:
+Cleanup reports use the separate report environments described under "Weekly
+cleanup". Fleet audit deliberately retains this shared environment and can still
+access its other keys. The wizard and procedure below support **fleet-audit
+only**, under a separately approved migration. Cleaner selections are refused
+before any GitHub access or credential step because manual cleanup reports no
+longer exercise cleaner keys. Scheduled cleaner migrations require their own
+acceptance plan; do not rotate or retire their keys using an `apply=false`
+report as proof. This is not the report provisioning procedure.
 
-1. Create the environment with the `main`-only policy (the commands under
-   "In other fleet repositories" create `pr-updater` the same way; use the
-   environment name above). The wizard does this too.
-2. In Infisical, put all six secrets in one folder, `/ci/maintenance-apps`, and add
-   one sync from that folder to the GitHub environment `maintenance-apps` (scope
-   Repository Environment, auto-sync on, initial sync overwrite, secret deletion
-   off; name `ci-maintenance-apps-prod`). `ci-ci-prod` (repository scope, folder
-   `/ci`) cannot deliver to an environment; `ui-deploy-prod` does the same for
-   crossroads-ui's `production` environment. Remove each App's two secrets from
-   `/ci` as that App is moved, so `ci-ci-prod` stops recreating the repository
-   copies.
-3. Per App, run the workflow by hand from `main` (Actions, Run workflow) and check it
-   still works.
-4. Per App, delete the repository-level copies of its two secrets, and rotate
-   the key on the App: until step 4 the old key was readable from any branch.
+Same-name repository and organization secrets can resolve when an environment
+secret is absent. GitHub creates a missing environment empty and with no policy;
+inventory these fallbacks before any separately approved migration.
+
+1. For fleet-audit only, create/protect `maintenance-apps` with the `main`-only
+   policy before delivering its credentials. Preserve existing cleaner keys,
+   environment settings and delivery; changes affecting other consumers need
+   their own reviewed approval.
+2. Deliver `FLEET_AUDIT_APP_CLIENT_ID` and `FLEET_AUDIT_APP_PRIVATE_KEY` through
+   the approved `/ci/maintenance-apps` → `ci-maintenance-apps-prod` →
+   `maintenance-apps` sync. Preserve the existing cleaner entries and sync.
+   Remove only the fleet-audit pair from the repository-scoped `/ci` delivery
+   under the approved migration plan, so it cannot recreate fallback copies.
+3. Run **`fleet-drift-audit.yml` only** from `main` and verify actual audit
+   enumeration with the fleet-audit App. A manual cleanup report cannot accept
+   either scheduled cleaner key.
+4. After fleet-audit acceptance and consumer/fallback inventory, retire only
+   its approved repository copies and old key, then verify fleet audit again.
+   Do not retire branch-cleaner or runner-cleaner credentials through these
+   steps. Key retirement and all configuration changes require separate owner
+   approval; this source change performs none.
 
 ### Merge queue
 
@@ -823,6 +948,12 @@ Keep the receipt and PEM outside version control; never attach them to a PR.
   it `needs` fails, so a path-filter job left out of `results` can fail, skip
   every leg it feeds, and let the gate pass on excused skips alone. List the
   filter job in `results` and keep it out of `allow-skipped`.
+- **The daily secret sweep covers what the PR-time scan does not.**
+  Since crossroads-ci#143 (`fed441b`) narrowed `_supply-chain.yml` to the
+  history of the commit under test, a branch with no open pull request is
+  never scanned by CI. `_secret-sweep.yml` scans every branch daily and reports without gating.
+  A consumer adds the sweep caller in the same pull request that bumps its
+  `_supply-chain.yml` pin past `fed441b`; see [Secret sweep](#secret-sweep).
 - **The secret scan is not path-filtered.** Gating `_supply-chain.yml` on
   changed paths skips gitleaks along with everything else, and a credential
   pasted into a README is the ordinary case. Filter the lockfile legs with the

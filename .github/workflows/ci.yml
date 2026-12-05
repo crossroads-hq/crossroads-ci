@@ -50,6 +50,10 @@ jobs:
               - '.github/workflows/_ai-review.yml'
               - '.github/workflows/_ai-review-admission.yml'
               - 'AGENTS.md'
+              # check-gitleaks-pins.sh reads these two: a bump to one alone
+              # must run the check that catches it.
+              - '.github/workflows/_supply-chain.yml'
+              - '.github/workflows/_secret-sweep.yml'
               - 'scripts/**'
               - 'governance/**'
               - 'actions/**'
@@ -112,6 +116,11 @@ jobs:
                "$pf" | jq empty
           done < governance/repositories.txt
           echo "all fleet entries render"
+
+      # _supply-chain.yml and _secret-sweep.yml pin the same gitleaks binary;
+      # this fails when one is bumped without the other.
+      - name: gitleaks pins agree
+        run: scripts/check-gitleaks-pins.sh
 
       - name: Composite actions parse
         run: |
