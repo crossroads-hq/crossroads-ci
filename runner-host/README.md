@@ -112,8 +112,16 @@ it, but only while the host is idle.
 It runs only while no `Runner.Worker` exists. It polls for up to `WAIT_MINUTES`
 (120) for that moment, and checks again before each runner and each removal. If
 a job starts it stops where it is and exits 0; if the host is never idle it
-logs a WARNING and waits for next week. The runner has no drain mode, so this
-is the only safe moment.
+logs a WARNING and waits for next week. The busy probe uses status 0 for busy
+and 1 for proven idle. Any other status (including a missing command) exits
+nonzero with a diagnostic before further deletion. This applies during the
+initial wait and before temp removal, checkout removal, each branch deletion,
+npm cache removal and Docker cleanup.
+
+The runner has no drain mode: a job can still start between an idle check and
+deletion. These checks do not make cleanup race-free or authorize concurrent
+deployment. Operational use needs a separately reviewed quiescent window or
+exclusion mechanism; this source hardening does not install or schedule it.
 
 Settings go in `/etc/default/fleet-runner-clean`, created once by `install.sh`
 and never overwritten. Check it, and run it by hand:
