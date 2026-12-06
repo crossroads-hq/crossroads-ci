@@ -303,6 +303,13 @@ malformed `.gitattributes`, for one) and still exit 0 with an empty report.
 Exit status alone cannot tell those cases apart from a leak or from a clean
 scan, so the workflow also reads gitleaks' report and log.
 
+Both the sweep and the PR-time Secret scan write `* !diff` to
+`.git/info/attributes` before gitleaks runs. A valid `.gitattributes` line such
+as `*.txt -diff` or `*.txt binary` otherwise makes `git log -p` print "Binary
+files differ" in place of the text, so gitleaks would scan nothing, log nothing
+and pass. `info/attributes` outranks every `.gitattributes`, and `!diff` leaves
+git to decide from the content whether a file is binary.
+
 The sweep always checks out the default branch, even when dispatched from
 another ref, so `.gitleaks.toml`, `.gitleaksignore` and `.gitattributes` come
 from the default branch and a branch cannot exempt itself.
