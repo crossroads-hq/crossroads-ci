@@ -355,12 +355,17 @@ branches:
    crossroads-evolution at `7fbfa98`), so no consumer had the gap.
 2. This workflow merged as crossroads-ci#147 (`9373c1e`). It changed nothing
    for any caller.
-3. In each consumer, **one** pull request bumps the `_supply-chain.yml` pin to a
-   commit that includes `fed441b` **and** adds the sweep caller above, pinned
-   to a commit that includes this workflow. Never bump the pin past `fed441b`
-   without adding the caller in the same pull request. To check a pin:
-   `git merge-base --is-ancestor fed441b <pin>` succeeds once the pin includes
-   #143.
+3. In each consumer, **one** pull request bumps the `_supply-chain.yml` pin
+   **and** adds the sweep caller above, both pinned to a commit that includes
+   `041c913` (crossroads-ci#150). That commit already includes #143
+   (`fed441b`) and this workflow. #150 makes both scans fail when gitleaks logs
+   an error, and stops a `.gitattributes` `-diff` or `binary` line from hiding
+   a file from them. A pin without #150 would need a second bump later, which
+   costs another full CI run in that consumer. Never bump the
+   `_supply-chain.yml` pin past `fed441b` without adding the caller in the
+   same pull request. To check a pin:
+   `git merge-base --is-ancestor 041c913 <pin>` succeeds once the pin includes
+   #150.
 
 Consumer order, decided 2026-12-06. Private repositories come first, the most
 branches without an open pull request first. The public ones follow, because
