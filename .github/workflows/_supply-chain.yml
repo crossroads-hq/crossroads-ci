@@ -267,6 +267,15 @@ jobs:
             && echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c - \
             && tar -xzf gitleaks.tar.gz gitleaks)
           log="${RUNNER_TEMP}/gitleaks.log"
+          # A valid .gitattributes line such as `*.txt -diff` or `*.txt binary`
+          # logs nothing and makes `git log -p` print "Binary files ...
+          # differ" in place of the text, so gitleaks would scan nothing and
+          # pass. info/attributes outranks every .gitattributes, and `!diff`
+          # leaves the attribute unspecified, so git goes back to its own
+          # check of whether a file is binary.
+          attributes=$(git rev-parse --git-path info/attributes)
+          mkdir -p "$(dirname "${attributes}")"
+          printf '* !diff\n' >> "${attributes}"
 
           set +e
           "${RUNNER_TEMP}/gitleaks" git --redact -v --no-banner --exit-code 1 \
