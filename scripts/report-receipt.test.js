@@ -199,6 +199,10 @@ for (const [name, mutate] of [
   ["caller-overridden array every", (s) => { s.aggregate_bytes = [Buffer.from("[]")]; s.aggregate_bytes.every = () => true; }],
   ["caller-overridden buffer equality", (s) => { s.aggregate_bytes[0] = Buffer.from("[]"); s.aggregate_bytes[0].equals = () => true; }],
   ["accessor aggregate buffer", (s) => { Object.defineProperty(s.aggregate_bytes, 0, { get: () => { throw new Error("caller accessor executed"); } }); }],
+  ["accessor aggregate metadata", (s) => { Object.defineProperty(s.manifest.aggregates[0], "query_id", { get: () => { throw new Error("caller accessor executed"); } }); }],
+  ["accessor raw page slot", (s) => { Object.defineProperty(s.raw_pages, 0, { get: () => { throw new Error("caller accessor executed"); } }); }],
+  ["accessor page metadata slot", (s) => { Object.defineProperty(s.manifest.pages, 0, { get: () => { throw new Error("caller accessor executed"); } }); }],
+  ["accessor page reference", (s) => { Object.defineProperty(s.manifest.aggregates[0].ordered_page_refs, 0, { get: () => { throw new Error("caller accessor executed"); } }); }],
 ]) {
   test(`replay mutation canary: ${name}`, () => {
     const s = captured([
@@ -215,4 +219,13 @@ test("forged complete state with no pages is incomplete", () => {
   s.manifest.state = "capture_complete_unaccepted";
   incomplete(replayReceipt(s));
   for (const value of [null, {}, [], { manifest: {} }]) incomplete(replayReceipt(value));
+});
+
+test("rejects accessor query slots and caller-defined array iteration without executing them", () => {
+  const queries = [{ query_id: "branches", kind: "branch" }];
+  Object.defineProperty(queries, 0, { get: () => { throw new Error("caller accessor executed"); } });
+  incomplete(captured([], options(queries)).snapshot());
+  const s = captured().snapshot();
+  s.manifest.pages.entries = () => { throw new Error("caller method executed"); };
+  incomplete(replayReceipt(s));
 });

@@ -14,6 +14,9 @@ const PAGE_FIELDS = [
   "query_id", "capture_sequence", "page_ordinal", "body_sha256",
   "byte_length", "terminal", "next_page_ordinal",
 ];
+const AGGREGATE_FIELDS = [
+  "query_id", "ordered_page_refs", "construction_version", "aggregate_sha256", "byte_length",
+];
 const RUN_FIELDS = [
   "repository_id", "workflow_path", "workflow_sha", "checkout_sha",
   "script_blob", "roster_blob", "run_id", "run_attempt", "job_id",
@@ -32,6 +35,16 @@ function record(value, allowed, required = allowed) {
   return Reflect.ownKeys(descriptors).every((key) =>
     allowed.includes(key) && descriptors[key].enumerable && Object.hasOwn(descriptors[key], "value")) &&
     required.every((key) => Object.hasOwn(descriptors, key));
+}
+
+function denseArray(value, maximum) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype ||
+      value.length > maximum || Reflect.ownKeys(value).length !== value.length + 1) return false;
+  for (let i = 0; i < value.length; i++) {
+    const slot = Object.getOwnPropertyDescriptor(value, String(i));
+    if (!slot || !slot.enumerable || !Object.hasOwn(slot, "value")) return false;
+  }
+  return true;
 }
 
 function validRun(run) {
@@ -91,7 +104,7 @@ function createReceipt(config) {
     fail("invalid_bounds");
   } else {
     bounds = { ...bounds, ...config.bounds };
-    if (!Array.isArray(config.queries) || config.queries.length === 0 || config.queries.length > bounds.queries_per_receipt) {
+    if (!denseArray(config.queries, bounds.queries_per_receipt) || config.queries.length === 0) {
       fail("invalid_query_coverage");
     } else {
       for (const query of config.queries) {
@@ -187,9 +200,15 @@ function replayReceipt(evidence) {
   const manifest = evidence.manifest;
   if (!record(manifest, ["version", "provenance", "run_reference", "bounds", "queries", "pages", "state", "failure", "aggregates"]) ||
       manifest.version !== VERSION || manifest.state !== "capture_complete_unaccepted" || manifest.failure !== null ||
-      !Array.isArray(manifest.pages) || manifest.pages.length > BOUNDS.queries_per_receipt * BOUNDS.pages_per_query ||
-      !Array.isArray(evidence.raw_pages) || evidence.raw_pages.length !== manifest.pages.length ||
-      !Array.isArray(manifest.aggregates) || !Array.isArray(evidence.aggregate_bytes)) return rejected();
+      !denseArray(manifest.pages, BOUNDS.queries_per_receipt * BOUNDS.pages_per_query) ||
+      !denseArray(evidence.raw_pages, BOUNDS.queries_per_receipt * BOUNDS.pages_per_query) ||
+      evidence.raw_pages.length !== manifest.pages.length ||
+      !denseArray(manifest.aggregates, BOUNDS.queries_per_receipt) ||
+      !denseArray(evidence.aggregate_bytes, BOUNDS.queries_per_receipt)) return rejected();
+  for (const aggregate of manifest.aggregates) {
+    if (!record(aggregate, AGGREGATE_FIELDS) ||
+        !denseArray(aggregate.ordered_page_refs, BOUNDS.pages_per_query)) return rejected();
+  }
   const receipt = createReceipt({
     provenance: manifest.provenance, run_reference: manifest.run_reference,
     bounds: manifest.bounds, queries: manifest.queries,
@@ -199,7 +218,8 @@ function replayReceipt(evidence) {
     if (receipt.capturePage({ ...metadata, raw_body_bytes: evidence.raw_pages[i] }).failure) return rejected();
   }
   const result = receipt.snapshot();
-  if (!isDeepStrictEqual(result.manifest, manifest) || evidence.aggregate_bytes.length !== result.aggregate_bytes.length) {
+  if (result.manifest.state !== "capture_complete_unaccepted" ||
+      !isDeepStrictEqual(result.manifest, manifest) || evidence.aggregate_bytes.length !== result.aggregate_bytes.length) {
     return rejected();
   }
   for (let i = 0; i < result.aggregate_bytes.length; i++) {

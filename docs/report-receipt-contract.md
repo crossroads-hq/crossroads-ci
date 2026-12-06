@@ -47,6 +47,10 @@ Omitted provenance references remain omitted: fixtures do not invent observed
 runtime evidence. Supplied references do not authorize fetching or execution.
 Unknown metadata fields and accessor or non-enumerable metadata properties are
 rejected; arbitrary configuration, headers and logs are not serialized.
+Supplied arrays must be ordinary dense arrays of own enumerable data slots,
+without custom properties or iteration methods. Nested replay metadata is
+validated before comparison. Active objects such as Proxies and mutation of
+JavaScript globals are outside this passive-data contract.
 
 Every page requires exactly the eight fields in the example. The receipt-wide
 `capture_sequence` and each query's `page_ordinal` start at one and increase by
