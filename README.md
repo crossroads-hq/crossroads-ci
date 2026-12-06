@@ -353,7 +353,8 @@ branches:
    gap here is small. On 2026-12-05 every consumer still pinned
    `_supply-chain.yml` before `fed441b` (crossroads-ui, hq and
    crossroads-evolution at `7fbfa98`), so no consumer had the gap.
-2. Merge this workflow. It changes nothing for any caller.
+2. This workflow merged as crossroads-ci#147 (`9373c1e`). It changed nothing
+   for any caller.
 3. In each consumer, **one** pull request bumps the `_supply-chain.yml` pin to a
    commit that includes `fed441b` **and** adds the sweep caller above, pinned
    to a commit that includes this workflow. Never bump the pin past `fed441b`
@@ -361,9 +362,24 @@ branches:
    `git merge-base --is-ancestor fed441b <pin>` succeeds once the pin includes
    #143.
 
-Order the consumers by exposure: the most branches without an open pull
-request first. Public repositories with GitHub secret scanning enabled go
-last, because it already reads all their branches.
+Consumer order, decided 2026-12-06. Private repositories come first, the most
+branches without an open pull request first. The public ones follow, because
+GitHub secret scanning already reads all their branches. crossroads-evolution
+goes last because its CI is saturated, and each pin bump costs a full run
+there:
+
+1. evolution-icons
+2. hq
+3. crossroads-ui
+4. crossroads-agent-system
+5. crossroads-os
+6. storybook-live-code-addon
+7. storybook-live-code-sandbox
+8. crossroads-evolution
+
+Going later loses no coverage. Until a consumer's pin bump lands, its PR-time
+scan still reads every branch. What it keeps for longer is the cross-branch
+false positive that #143 removes.
 
 ### Weekly cleanup
 
