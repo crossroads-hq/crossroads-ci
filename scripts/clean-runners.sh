@@ -59,11 +59,33 @@ fail() {
 }
 gh_api() { "$GH" api "$@" </dev/null; }
 
-# Every runner of a scope as one JSON array; anything else is an error.
+# Validate the complete scope before classification or removal. --slurp wraps
+# API pages; jq -s also rejects absent input or more than one wrapped response.
 runners() {
   local out
   out="$(gh_api --paginate --slurp "$1/actions/runners?per_page=100")" || return 1
-  jq -ce 'if all(.[]; type == "object" and (.runners | type) == "array") then [.[].runners[]] else error("not a runner list") end' <<<"$out"
+  jq -cse '
+    def uint: type == "number" and . >= 0 and . <= 9007199254740991 and floor == .;
+    def text: type == "string" and length > 0;
+    def runner:
+      type == "object" and
+      (.id | uint and . > 0) and (.name | text) and
+      (.status == "online" or .status == "offline") and
+      (.busy | type == "boolean") and
+      (.labels | type == "array" and all(.[]; type == "object" and (.name | text)));
+
+    if length == 1 and (.[0] | type == "array" and length > 0)
+    then .[0] else error("not a runner page envelope") end
+    | if all(.[]; type == "object" and (.total_count | uint) and (.runners | type == "array"))
+      then . else error("not a runner page") end
+    | length as $pages | .[0].total_count as $total
+    | if all(.[]; .total_count == $total and
+        ((.runners | length) > 0 or ($pages == 1 and $total == 0)))
+      then [.[].runners[]] else error("inconsistent runner pages") end
+    | if all(.[]; runner) then . else error("not a runner") end
+    | if length == $total and (unique_by(.id) | length) == $total
+      then . else error("incomplete or duplicate runner list") end
+  ' <<<"$out"
 }
 
 seen_ids=" "
