@@ -20,7 +20,11 @@ const replayed = replayBranchPages(saved);
 ```
 
 The injected fixture transport is **trusted executable test code**, deliberately
-invoked sequentially. It is neither passive data nor a security sandbox. This
+invoked sequentially. It may return a direct response record or a native Promise
+for a resolved response. Only native promises are awaited; direct non-Promise
+thenables are rejected without reading/calling `then`. Resolution inside a native
+Promise or async fixture is part of trusted executable transport code, before
+resolved response validation. It is neither passive data nor a security sandbox. This
 story supplies no HTTP/fetch/gh transport, process runner, timer, auth/credential
 handling, persistence, upload or classifier callback. Fixtures stay in memory.
 

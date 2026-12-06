@@ -326,9 +326,9 @@ test("pure replay rejects forged completeness and every binding mutation", async
   f.check(2);
 });
 
-// Load isolated copies in a VM; deny all built-ins except the three passive dependencies.
+// Load trusted source mutation copies; allow only the passive dependencies.
 function load(source) {
-  const allowed = new Set(["node:crypto", "./report-receipt"]);
+  const allowed = new Set(["node:crypto", "node:util", "./report-receipt"]);
   const localRequire = createRequire(__filename);
   const module = { exports: {} };
   const guardedRequire = (name) => {
@@ -468,4 +468,21 @@ test("mutation canaries detect premature terminal decisions, raw rewrites and tr
   incomplete(replayBranchPages(forged));
   assert.equal(trust.replayBranchPages(forged).state, "capture_complete_unaccepted");
   good.check(1);
+});
+
+test("direct malformed response thenables are rejected without assimilation", async () => {
+  let reads = 0;
+  let calls = 0;
+  const accessor = response(initial);
+  Object.defineProperty(accessor, "then", { enumerable: true, get() { reads++; return undefined; } });
+  const thenable = response(initial, null, "[]", { then(resolve) { calls++; resolve(response(initial)); } });
+  for (const supplied of [accessor, thenable]) {
+    incomplete(await captureBranchPages(config(), () => supplied), "invalid_response");
+  }
+  assert.equal(reads, 0);
+  assert.equal(calls, 0);
+  const direct = await captureBranchPages(config(), () => response(initial));
+  const native = await captureBranchPages(config(), () => Promise.resolve(response(initial)));
+  assert.deepEqual(direct, native);
+  assert.equal(native.state, "capture_complete_unaccepted");
 });

@@ -1,5 +1,6 @@
 // Synthetic in-memory list-page library. Importing this module starts no work.
 const { createHash } = require("node:crypto");
+const { isPromise } = require("node:util").types;
 const { createReceipt, replayReceipt } = require("./report-receipt");
 
 const VERSION = "crossroads-ci.branch-page-capture/1";
@@ -213,7 +214,12 @@ async function captureBranchPages(config, fixtureTransport) {
       checkBudget(c, ordinal, total, url);
       const request = Object.freeze({ method: "GET", url });
       let supplied;
-      try { supplied = await fixtureTransport(request); }
+      try {
+        supplied = fixtureTransport(request);
+        // Promise resolution is trusted fixture execution. Do not assimilate a
+        // directly returned data record's unknown/accessor `then` property.
+        if (isPromise(supplied)) supplied = await supplied;
+      }
       catch { reject("fixture_transport_failed"); }
       const response = copyResponse(supplied, request, c);
       if (total + response.bytes.length > c.bounds.total_capture_bytes) reject("bounds_exceeded");
