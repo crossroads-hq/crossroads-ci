@@ -1,5 +1,5 @@
 // Tests for install-macos-daemon.sh. The real script runs with stand-ins for the
-// macOS tools (uname, launchctl, plutil, chown) and ROOT pointing at a scratch
+// macOS tools (uname, dscl, launchctl, plutil, chown) and ROOT pointing at a scratch
 // directory, so nothing outside it is touched. Run with:
 //
 //   node --test runner-host/install-macos-daemon.test.js
@@ -16,13 +16,18 @@ const LABEL = "com.crossroads.fleet-runner-clean.daemon";
 // answers "root" to `id -u` so these tests run, and assert, as any user; every
 // other `id` call goes to the real one.
 
-function scratch(uname = "Darwin") {
+// `dscl` is stubbed too: the installer reads the runner user's home from it, and
+// the real one answers differently per machine (`nobody` lives in /var/empty on
+// macOS; Linux CI has no dscl at all). By default the stub finds no record, so
+// the installer falls back to /Users/<name>; pass `home` to have it answer.
+function scratch(uname = "Darwin", { home } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "daemon-install-"));
   const bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
   const calls = path.join(dir, "calls.log");
   const stub = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   stub("uname", `echo ${uname}`);
+  stub("dscl", home ? `echo "NFSHomeDirectory: ${home}"` : "exit 56");
   stub("id", `if [ "$1" = "-u" ] && [ $# -eq 1 ]; then echo 0; else exec /usr/bin/id "$@"; fi`);
   // `launchctl print` reports "not loaded", so the installer does not wait on bootout.
   stub("launchctl", `echo "launchctl $*" >> "${calls}"\n[ "$1" = "print" ] && exit 1\nexit 0`);
@@ -86,6 +91,13 @@ test("does not wait on bootout when the job is not loaded", () => {
   const started = Date.now();
   scratch().run([], { RUNNER_USER: "nobody" });
   assert.ok(Date.now() - started < 5000);
+});
+
+test("the default RUNNER_DIRS follows the runner user's real home", () => {
+  const s = scratch("Darwin", { home: "/var/empty" });
+  const r = s.run([], { RUNNER_USER: "nobody" });
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(s.plist(), /<key>RUNNER_DIRS<\/key><string>\/var\/empty\/actions-runner\*<\/string>/);
 });
 
 test("a custom RUNNER_DIRS replaces the default", () => {
