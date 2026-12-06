@@ -408,23 +408,60 @@ starts neither credential path; failed authorization prevents both. The `main`
 job condition and the environment's branch restriction protect the ref; they do
 not authorize an operator. No operator or team allowlist is defined here.
 
-**Rollout requires configuration before merge.** An owner must first create and
-protect both report environments (branch `main` only, no tags), install two
-independent read-only Apps over the complete intended roster, and deliver their
-credential pairs through an approved secret-manager sync to the matching
-environment. Select report reviewer policy explicitly: requiring approval also
-holds unattended scheduled reports. Do not add reviewers to `maintenance-apps`
-or change its scheduled keys, sync or opt-ins. A workflow reference can create
-an empty unprotected environment; source references alone provide no protection.
+**Provision before merging this delivery change.** Verify both report
+environments use exactly the branch policy `main` (type `branch`, no tags or
+wildcards), no reviewers or wait timer, and admin bypass disabled. No reviewers
+preserves unattended scheduled reports. Protect the environments before any
+run: a workflow reference can otherwise create an empty unprotected environment.
+Install two independent read-only Apps over the complete approved roster.
+
+Each report retrieves only its own App pair from a dedicated Infisical project:
+`crossroads-ci-branch-report` or `crossroads-ci-runner-report`, environment `prod`,
+path `/`. Configure only the corresponding two secret names there; keep the
+other default environments empty, with no references or imports. These are
+storage and workflow contracts, not evidence that provisioning is complete.
+No managed Secret Sync or static Infisical bootstrap secret is used for reports;
+existing scheduled delivery stays unchanged.
+
+Create one OIDC-only machine identity per report project, with organization
+**No Access** and **Viewer** in that project alone. Built-in Viewer is available
+on Free; separate projects avoid depending on paid folder ACLs. Never add a
+report identity to the existing scheduled-credential project. In each matching
+GitHub report environment, set the nonsecret `INFISICAL_IDENTITY_ID` variable to
+that identity's ID. Do not configure the report pair as GitHub secrets.
+
+Bind OIDC discovery/issuer to `https://token.actions.githubusercontent.com`,
+audience to `https://app.infisical.com`, and the subject to the repository's
+**effective immutable prefix plus its exact report environment**. Read the
+prefix from `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` rather
+than guessing the legacy name-only format. Require exact `repository_id`,
+`repository_owner_id`, `ref: refs/heads/main`, `ref_type: branch`, and the matching
+`workflow_ref: <owner>/<repo>/.github/workflows/<kind>-cleanup.yml@refs/heads/main`.
+Use no globs or auth template. Set access-token TTL and maximum TTL to 300
+seconds, maximum uses to one, and retain the default trusted IP ranges. Each
+named-secret action invocation logs in separately and performs one authenticated
+secret GET. Remove default Universal Auth without creating a client secret.
+See [Infisical's GitHub OIDC guide](https://infisical.com/docs/documentation/platform/identities/oidc-auth/github).
 
 Do not reuse a scheduled App's private key or generate another key on that App:
 token downscoping does not reduce the private key's App capabilities. Inventory
 repository/organization fallback secrets and all secret-manager consumers before
-rollout. Report secret names must have no repository/organization copies, and
-write-capable keys must not be delivered to report environments. If sync
-capacity or installation coverage is unresolved, keep the source draft unmerged;
-do not broaden authentication scopes or fall back to a scheduled App or
-`GITHUB_TOKEN`.
+rollout. Report secret names must have no repository, organization or GitHub
+environment copies; write-capable keys must not reach report jobs. Keep the
+source draft unmerged until storage/identity capacity and installation coverage
+are verified. Do not broaden auth scopes or fall back to scheduled credentials
+or `GITHUB_TOKEN`. Preserve `maintenance-apps`, its keys, sync and opt-ins.
+
+Only report jobs receive `id-token: write`. Retrieval uses the pinned official
+Infisical action, exact secret names, no imports and no recursion. Missing or
+partial retrieval fails before App token creation. An Infisical outage therefore
+fails a new report closed; it does not switch credentials. The action masks and
+exports values via `GITHUB_ENV`; an always-run step clears inherited App variables
+before the repository reporting script. Runner command files can retain earlier
+values until job cleanup, and OIDC permission is job-wide: the entire report job
+must remain trusted main code, with no PR checkout, install hooks or untrusted
+steps. Do not log or export credentials. The existing App-token post step still
+revokes its installation token.
 
 After separate approval of source release and read-only acceptance, use the
 report commands above on merged `main`. Confirm authorization completed before
@@ -472,8 +509,9 @@ run of it, and the weekly runner cleanup, as launchd agents; see
 runs on macOS's bash 3.2.
 
 **Separate report and scheduled Apps**, one secret pair per App, delivered only
-through the approved secret manager. Proposed report App names are owner
-selectable; environment and secret names below are the source contract.
+through the approved secret manager. Report App, project, environment and secret
+names below are the provisioning contract; their presence here does not prove
+that any live resource has been created.
 
 | App / purpose | Environment | Secret prefix (suffixes `_CLIENT_ID`, `_PRIVATE_KEY`) | Permissions | Installation coverage |
 |---|---|---|---|---|
