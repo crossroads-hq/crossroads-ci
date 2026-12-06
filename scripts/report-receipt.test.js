@@ -195,6 +195,10 @@ for (const [name, mutate] of [
   ["wrong construction", (s) => { s.manifest.aggregates[0].construction_version = "other/1"; }],
   ["wrong aggregate digest", (s) => { s.manifest.aggregates[0].aggregate_sha256 = "0".repeat(64); }],
   ["unknown manifest field", (s) => { s.manifest.accepted = true; }],
+  ["sparse aggregate buffers", (s) => { s.aggregate_bytes = new Array(1); }],
+  ["caller-overridden array every", (s) => { s.aggregate_bytes = [Buffer.from("[]")]; s.aggregate_bytes.every = () => true; }],
+  ["caller-overridden buffer equality", (s) => { s.aggregate_bytes[0] = Buffer.from("[]"); s.aggregate_bytes[0].equals = () => true; }],
+  ["accessor aggregate buffer", (s) => { Object.defineProperty(s.aggregate_bytes, 0, { get: () => { throw new Error("caller accessor executed"); } }); }],
 ]) {
   test(`replay mutation canary: ${name}`, () => {
     const s = captured([

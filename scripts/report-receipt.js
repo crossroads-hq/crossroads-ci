@@ -199,9 +199,13 @@ function replayReceipt(evidence) {
     if (receipt.capturePage({ ...metadata, raw_body_bytes: evidence.raw_pages[i] }).failure) return rejected();
   }
   const result = receipt.snapshot();
-  if (!isDeepStrictEqual(result.manifest, manifest) || evidence.aggregate_bytes.length !== result.aggregate_bytes.length ||
-      !evidence.aggregate_bytes.every((bytes, i) => Buffer.isBuffer(bytes) && bytes.equals(result.aggregate_bytes[i]))) {
+  if (!isDeepStrictEqual(result.manifest, manifest) || evidence.aggregate_bytes.length !== result.aggregate_bytes.length) {
     return rejected();
+  }
+  for (let i = 0; i < result.aggregate_bytes.length; i++) {
+    const slot = Object.getOwnPropertyDescriptor(evidence.aggregate_bytes, String(i));
+    if (!slot || !Object.hasOwn(slot, "value") || !Buffer.isBuffer(slot.value) ||
+        Buffer.compare(slot.value, result.aggregate_bytes[i]) !== 0) return rejected();
   }
   return result;
 }
