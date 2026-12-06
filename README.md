@@ -452,7 +452,8 @@ source draft unmerged until storage/identity capacity and installation coverage
 are verified. Do not broaden auth scopes or fall back to scheduled credentials
 or `GITHUB_TOKEN`. Preserve `maintenance-apps`, its keys, sync and opt-ins.
 
-Only report jobs receive `id-token: write`. Retrieval uses the pinned official
+Credential jobs receive `id-token: write`; initial authorization does not.
+Report retrieval uses the pinned official
 Infisical action, exact secret names, no imports and no recursion. Missing or
 partial retrieval fails before App token creation. An Infisical outage therefore
 fails a new report closed; it does not switch credentials. The action masks and
@@ -460,8 +461,54 @@ exports values via `GITHUB_ENV`; an always-run step clears inherited App variabl
 before the repository reporting script. Runner command files can retain earlier
 values until job cleanup, and OIDC permission is job-wide: the entire report job
 must remain trusted main code, with no PR checkout, install hooks or untrusted
-steps. Do not log or export credentials. The existing App-token post step still
-revokes its installation token.
+steps. Do not log or export credentials. App-token post steps attempt
+revocation; a failed post hook can leave a token valid until its one-hour expiry.
+
+Scheduled jobs re-read the current organization/repository opt-in inside every
+credential-job attempt, including partial retries. The original selected mode is
+a ceiling: REPORT cannot upgrade to APPLY. Repository values override visible
+organization values, including an explicit empty repository string. Exact `true`
+authorizes originally selected APPLY; `false`, empty or validated absence denies
+that path. Valid configuration preserves a selected REPORT. Malformed, denied or
+incomplete reads fail before role-key use/token mint, with no cached-value or
+credential fallback. Environment opt-in overrides are excluded, matching the
+initial environment-free selector. Manual false reports skip the policy reader;
+manual apply remains denied by initial secret-free authorization.
+
+The dedicated `crossroads-ci-maintenance-policy-reader` App must have only
+Variables read and inherent Metadata read, installed only on `crossroads-ci`.
+Its pair, `MAINTENANCE_POLICY_APP_CLIENT_ID` / `MAINTENANCE_POLICY_APP_PRIVATE_KEY`,
+lives only in the same-named isolated Infisical project, `prod:/`, with no
+references/imports or other entries; keep dev/staging empty. It never enters a
+report project or GitHub secret scope. Two OIDC-only identities,
+`crossroads-ci-branch-policy-oidc` and `crossroads-ci-runner-policy-oidc`, have
+organization No Access and Viewer only in this policy project. Bind each to the
+immutable CI subject with the finite alternatives for its own report environment
+and `maintenance-apps`, exact matching workflow/main/repository/owner/ref claims,
+audience `https://app.infisical.com`, and event `schedule`. Keep report identity
+bindings unchanged. Use TTL/max TTL300 seconds and one authenticated GET per
+Infisical token, as for reports; each named fetch logs in separately.
+
+Set the matching nonsecret `MAINTENANCE_POLICY_IDENTITY_ID` in each report
+environment; `maintenance-apps` gets `BRANCH_POLICY_IDENTITY_ID` and
+`RUNNER_POLICY_IDENTITY_ID`. The pinned App-token action lacks a Variables input,
+so the policy token omits all permission inputs and inherits the dedicated App's
+verified exact-minimal grants, explicitly scoped to `crossroads-ci`. Never
+broaden that App. Variables read covers all CI and repository-visible organization
+variables, not just the two opt-in names. The policy token reaches only the
+current-read step, and exported policy keys are always cleared before role
+credentials. Scheduled environment secrets are already available to their job;
+this check precedes their use, not availability. Clearing does not erase runner
+command files; API reads are not atomic with later opt-in changes.
+
+Keep this source draft unmerged until reader provisioning, canonical policy and
+separate activation authority are verified. Merging this change can itself start
+scheduled reader authentication or break existing schedules if dependencies are
+absent, independently of report-OIDC activation. Source/CI approval does not
+permit provisioning, key handling, login/token tests, workflow runs or merge.
+Preserve existing opt-in values, crons, concurrency, report/cleaner grants and
+syncs. Reader key custody and live positive/negative acceptance each require
+separate concrete approval; offline fixtures do not prove provider enforcement.
 
 After separate approval of source release and read-only acceptance, use the
 report commands above on merged `main`. Confirm authorization completed before

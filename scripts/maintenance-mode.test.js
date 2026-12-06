@@ -108,7 +108,7 @@ for (const [kind, variable, writePermissions] of [
     assert.deepEqual(triggers.schedule, [{ cron: kind === "branch" ? "0 6 * * 0" : "30 6 * * 0" }]);
     assert.deepEqual(w.concurrency, { group: `${kind}-cleanup`, "cancel-in-progress": false });
     assert.equal(authorize.environment, undefined);
-    assert.equal(authorize.permissions, undefined, "OIDC is report-only");
+    assert.equal(authorize.permissions, undefined, "initial authorization remains OIDC-free");
     assert.equal(JSON.stringify(authorize).includes("Infisical/"), false);
     assert.equal(authorize.if, "github.ref == 'refs/heads/main'");
     assert.equal(authorize.outputs.apply, "${{ steps.mode.outputs.apply }}");
@@ -126,7 +126,7 @@ for (const [kind, variable, writePermissions] of [
       assert.equal(job.needs, "authorize", "credentials require successful authorization");
       assert.equal(job.environment, environment);
       assert.equal(job["continue-on-error"], undefined);
-      assert.deepEqual(job.permissions, id === "report" ? { contents: "read", "id-token": "write" } : undefined, "OIDC is report-only; scheduled credentials are unchanged");
+      assert.deepEqual(job.permissions, { contents: "read", "id-token": "write" }, "role jobs use the isolated policy reader; initial authorization stays OIDC-free");
       assert.equal(job.env, undefined, "scope credentials to the token action");
       assert.equal(job["runs-on"], "ubuntu-latest");
       assert.equal(job["timeout-minutes"], kind === "branch" ? 20 : 15);
@@ -144,15 +144,17 @@ for (const [kind, variable, writePermissions] of [
       assert.deepEqual([...new Set(secretRefs)].sort(), id === "report" ? [] : [`${app}_APP_CLIENT_ID`, `${app}_APP_PRIVATE_KEY`]);
       const credentialContext = id === "report" ? "env" : "secrets";
       const credsIndex = job.steps.findIndex((s) => s.id === "creds");
-      const tokenIndex = job.steps.findIndex((s) => s.uses?.startsWith("actions/create-github-app-token@"));
+      const tokenIndex = job.steps.findIndex((s) => s.id === (id === "report" ? "report-token" : "cleaner-token"));
       assert.ok(credsIndex >= 0 && tokenIndex > credsIndex);
-      const fetches = job.steps.filter((s) => s.uses?.startsWith("Infisical/secrets-action@"));
+      const fetches = job.steps.filter((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`));
+      const roleGate = id === "report" ? "steps.policy_admission.outputs.manual == 'true' || steps.current_policy.outputs.authorized == 'true'" : "steps.current_policy.outputs.authorized == 'true'";
+      const tokenGate = "steps.creds.outputs.configured == 'true' && (" + roleGate + ")";
       if (id === "report") {
         assert.equal(fetches.length, 2, "fetch only the matching App pair");
         for (const [index, suffix] of ["CLIENT_ID", "PRIVATE_KEY"].entries()) {
           const fetch = fetches[index];
           assert.equal(fetch.uses, "Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d");
-          assert.equal(fetch.if, undefined, "retrieval must succeed in order");
+          assert.equal(fetch.if, roleGate, "retrieval requires current policy or the manual report boundary");
           assert.equal(fetch["continue-on-error"], undefined, "retrieval failure must block minting");
           assert.ok(job.steps.indexOf(fetch) < credsIndex);
           assert.deepEqual(fetch.with, {
@@ -171,7 +173,7 @@ for (const [kind, variable, writePermissions] of [
         KEY_SET: `\u0024{{ ${credentialContext}.${app}_APP_PRIVATE_KEY != '' }}`,
       });
       const token = job.steps[tokenIndex];
-      assert.equal(token.if, "steps.creds.outputs.configured == 'true'");
+      assert.equal(token.if, tokenGate);
       assert.equal(token.uses, "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc");
       assert.deepEqual(token.with, {
         "client-id": `\u0024{{ ${credentialContext}.${app}_APP_CLIENT_ID }}`,
@@ -181,7 +183,7 @@ for (const [kind, variable, writePermissions] of [
         ...(kind === "branch" ? { "permission-pull-requests": "read" } : {}),
         "permission-metadata": "read",
       }); // No repository-only token scope, write fallback or skipped post-job revocation.
-      const cleanup = job.steps.find((s) => s.env?.GH_TOKEN);
+      const cleanup = job.steps.find((s) => s.env?.APPLY);
       assert.ok(job.steps.indexOf(cleanup) > tokenIndex);
       if (id === "report") {
         const clear = job.steps[job.steps.indexOf(cleanup) - 1];
@@ -189,7 +191,7 @@ for (const [kind, variable, writePermissions] of [
         assert.ok(job.steps.indexOf(clear) > tokenIndex);
         assert.match(clear.name, /^Clear fetched report App credentials/);
       }
-      assert.equal(cleanup.if, "steps.creds.outputs.configured == 'true'");
+      assert.equal(cleanup.if, tokenGate);
       assert.equal(cleanup.env.GH_TOKEN, `\u0024{{ steps.${token.id}.outputs.token }}`);
       assert.equal(cleanup.env.APPLY, mode);
       assert.equal(cleanup.run, `bash scripts/clean-${kind === "branch" ? "branches" : "runners"}.sh`);
@@ -203,7 +205,7 @@ for (const [kind, variable, writePermissions] of [
 
   test(`${kind}: clears inherited App credentials before repository reporting code`, (t) => {
     const job = workflow.jobs.report;
-    const reportIndex = job.steps.findIndex((s) => s.env?.GH_TOKEN);
+    const reportIndex = job.steps.findIndex((s) => s.env?.APPLY);
     const clear = job.steps[reportIndex - 1];
     assert.equal(clear.if, "always()");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "maintenance-clear-"));
@@ -238,23 +240,23 @@ for (const [kind, variable, writePermissions] of [
     ["manual write path admitted", (w) => { w.jobs.clean.if = w.jobs.clean.if.replace("github.event_name == 'schedule'", "true"); }],
     ["failed authorization admitted", (w) => { w.jobs.report.if = "always() && needs.authorize.outputs.apply == '0' && github.ref == 'refs/heads/main'"; }],
     ["report receives shared environment", (w) => { w.jobs.report.environment = "maintenance-apps"; }],
-    ["report references destructive key", (w) => { w.jobs.report.steps.find((s) => s.with?.["private-key"]).with["private-key"] = `\u0024{{ secrets.${prefix}_CLEANER_APP_PRIVATE_KEY }}`; }],
+    ["report references destructive key", (w) => { w.jobs.report.steps.find((s) => s.id === "report-token").with["private-key"] = `\u0024{{ secrets.${prefix}_CLEANER_APP_PRIVATE_KEY }}`; }],
     ["write key hidden in job env", (w) => { w.jobs.report.env = { KEY: `\u0024{{ secrets.${prefix}_CLEANER_APP_PRIVATE_KEY }}` }; }],
-    ["report token asks for write", (w) => { w.jobs.report.steps.find((s) => s.with?.["private-key"]).with[writePermissions[0]] = "write"; }],
-    ["report uses write fallback", (w) => { w.jobs.report.steps.find((s) => s.with?.["client-id"]).with["client-id"] = `\u0024{{ secrets.${prefix}_REPORT_APP_CLIENT_ID || secrets.${prefix}_CLEANER_APP_CLIENT_ID }}`; }],
-    ["report uses repository token fallback", (w) => { w.jobs.report.steps.find((s) => s.env?.GH_TOKEN).env.GH_TOKEN = "${{ steps.report-token.outputs.token || github.token }}"; }],
+    ["report token asks for write", (w) => { w.jobs.report.steps.find((s) => s.id === "report-token").with[writePermissions[0]] = "write"; }],
+    ["report uses write fallback", (w) => { w.jobs.report.steps.find((s) => s.id === "report-token").with["client-id"] = `\u0024{{ secrets.${prefix}_REPORT_APP_CLIENT_ID || secrets.${prefix}_CLEANER_APP_CLIENT_ID }}`; }],
+    ["report uses repository token fallback", (w) => { w.jobs.report.steps.find((s) => s.env?.APPLY).env.GH_TOKEN = "${{ steps.report-token.outputs.token || github.token }}"; }],
     ["report applies cleanup", (w) => { w.jobs.report.steps.find((s) => s.env?.APPLY).env.APPLY = "1"; }],
     ["OIDC exposed to authorization", (w) => { w.jobs.authorize.permissions = { "id-token": "write" }; }],
-    ["OIDC exposed to scheduled cleanup", (w) => { w.jobs.clean.permissions = { "id-token": "write" }; }],
+    ["scheduled repository token widened", (w) => { w.jobs.clean.permissions.contents = "write"; }],
     ["report OIDC disabled", (w) => { delete w.jobs.report.permissions["id-token"]; }],
-    ["fetch crosses project boundary", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]).with["project-slug"] = "shared-scheduled-credentials"; }],
-    ["fetch uses static bootstrap auth", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]).with.method = "universal"; }],
-    ["fetch includes imports", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]).with["include-imports"] = true; }],
-    ["fetch recurses", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]).with.recursive = true; }],
-    ["fetch broadens to all secret names", (w) => { delete w.jobs.report.steps.find((s) => s.with?.["secret-name"]).with["secret-name"]; }],
-    ["fetch failure ignored", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"])["continue-on-error"] = true; }],
-    ["fetch skips after prior success", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]).if = "failure()"; }],
-    ["credential clearing skipped after failure", (w) => { w.jobs.report.steps.find((s) => s.name?.startsWith("Clear fetched")).if = "success()"; }],
+    ["fetch crosses project boundary", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`)).with["project-slug"] = "shared-scheduled-credentials"; }],
+    ["fetch uses static bootstrap auth", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`)).with.method = "universal"; }],
+    ["fetch includes imports", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`)).with["include-imports"] = true; }],
+    ["fetch recurses", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`)).with.recursive = true; }],
+    ["fetch broadens to all secret names", (w) => { delete w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`)).with["secret-name"]; }],
+    ["fetch failure ignored", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`))["continue-on-error"] = true; }],
+    ["fetch skips after prior success", (w) => { w.jobs.report.steps.find((s) => s.with?.["secret-name"]?.startsWith(`${prefix}_REPORT_APP_`)).if = "failure()"; }],
+    ["credential clearing skipped after failure", (w) => { w.jobs.report.steps.find((s) => s.name?.startsWith("Clear fetched report")).if = "success()"; }],
     ["schedule cron silently changes", (w) => { w.true.schedule[0].cron = "0 0 * * *"; }],
   ];
   for (const [name, mutate] of mutations) {
