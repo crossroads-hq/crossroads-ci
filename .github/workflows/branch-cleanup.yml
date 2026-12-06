@@ -63,22 +63,146 @@ jobs:
       github.ref == 'refs/heads/main' && needs.authorize.result == 'success' && needs.authorize.outputs.apply == '0'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Provision this main-only environment and a separate read-only App before
-    # merging. Never put a scheduled App key or repository fallback here.
+    # This main-only environment uses its own Infisical OIDC identity and
+    # report-only project. Never use scheduled credentials or a fallback.
     environment: maintenance-branch-report
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # Runs again inside this job on every partial retry. The original
+      # mode is a ceiling, never proof of current scheduled authorization.
+      - name: Validate credential admission
+        id: policy_admission
+        env:
+          SELECTED_APPLY: ${{ needs.authorize.outputs.apply }}
+          DISPATCH_APPLY: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.apply) || 'null' }}
+          POLICY_IDENTITY_ID_SET: ${{ vars.MAINTENANCE_POLICY_IDENTITY_ID != '' }}
+        run: bash scripts/maintenance-current-mode.sh admit branch 0
+
+      - name: Fetch MAINTENANCE_POLICY_APP_CLIENT_ID
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        timeout-minutes: 2
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18, official Infisical release tag
+        with:
+          method: oidc
+          identity-id: ${{ vars.MAINTENANCE_POLICY_IDENTITY_ID }}
+          oidc-audience: https://app.infisical.com
+          domain: https://app.infisical.com
+          project-slug: crossroads-ci-maintenance-policy-reader
+          env-slug: prod
+          secret-path: /
+          secret-name: MAINTENANCE_POLICY_APP_CLIENT_ID
+          include-imports: false
+          recursive: false
+          export-type: env
+
+      - name: Fetch MAINTENANCE_POLICY_APP_PRIVATE_KEY
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        timeout-minutes: 2
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18, official Infisical release tag
+        with:
+          method: oidc
+          identity-id: ${{ vars.MAINTENANCE_POLICY_IDENTITY_ID }}
+          oidc-audience: https://app.infisical.com
+          domain: https://app.infisical.com
+          project-slug: crossroads-ci-maintenance-policy-reader
+          env-slug: prod
+          secret-path: /
+          secret-name: MAINTENANCE_POLICY_APP_PRIVATE_KEY
+          include-imports: false
+          recursive: false
+          export-type: env
+
+      - name: Check the policy reader pair is complete
+        id: policy_creds
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        env:
+          CLIENT_ID_SET: ${{ env.MAINTENANCE_POLICY_APP_CLIENT_ID != '' }}
+          KEY_SET: ${{ env.MAINTENANCE_POLICY_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$CLIENT_ID_SET" != true ] || [ "$KEY_SET" != true ]; then
+            echo "::error::The maintenance policy reader pair is incomplete."
+            exit 1
+          fi
+          echo 'configured=true' >> "$GITHUB_OUTPUT"
+
+      # This pin has no permission-variables input. Inherit only the dedicated
+      # App's verified Variables read + Metadata read grants, on CI alone.
+      - name: Mint a CI-only policy token
+        id: policy_token
+        if: steps.policy_admission.outputs.scheduled == 'true' && steps.policy_creds.outputs.configured == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.MAINTENANCE_POLICY_APP_CLIENT_ID }}
+          private-key: ${{ env.MAINTENANCE_POLICY_APP_PRIVATE_KEY }}
+          owner: crossroads-hq
+          repositories: crossroads-ci
+          skip-token-revoke: false
+
+      - name: Clear fetched policy credentials from subsequent steps
+        id: clear_policy
+        if: always() && steps.policy_admission.outputs.scheduled == 'true'
+        run: |
+          printf '%s\n' 'MAINTENANCE_POLICY_APP_CLIENT_ID=' 'MAINTENANCE_POLICY_APP_PRIVATE_KEY=' >> "$GITHUB_ENV"
+
+      - name: Read current scheduled opt-in
+        id: current_policy
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        timeout-minutes: 2
+        env:
+          SELECTED_APPLY: ${{ needs.authorize.outputs.apply }}
+          DISPATCH_APPLY: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.apply) || 'null' }}
+          POLICY_IDENTITY_ID_SET: ${{ vars.MAINTENANCE_POLICY_IDENTITY_ID != '' }}
+          POLICY_APP_SLUG: ${{ steps.policy_token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.policy_token.outputs.token }}
+        run: bash scripts/maintenance-current-mode.sh check branch 0
+
+      - name: Fetch BRANCH_REPORT_APP_CLIENT_ID
+        if: steps.policy_admission.outputs.manual == 'true' || steps.current_policy.outputs.authorized == 'true'
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18, official Infisical release tag
+        with:
+          method: oidc
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          oidc-audience: https://app.infisical.com
+          domain: https://app.infisical.com
+          project-slug: crossroads-ci-branch-report
+          env-slug: prod
+          secret-path: /
+          secret-name: BRANCH_REPORT_APP_CLIENT_ID
+          include-imports: false
+          recursive: false
+          export-type: env
+
+      - name: Fetch BRANCH_REPORT_APP_PRIVATE_KEY
+        if: steps.policy_admission.outputs.manual == 'true' || steps.current_policy.outputs.authorized == 'true'
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18, official Infisical release tag
+        with:
+          method: oidc
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          oidc-audience: https://app.infisical.com
+          domain: https://app.infisical.com
+          project-slug: crossroads-ci-branch-report
+          env-slug: prod
+          secret-path: /
+          secret-name: BRANCH_REPORT_APP_PRIVATE_KEY
+          include-imports: false
+          recursive: false
+          export-type: env
+
       # Presence only. Missing or partial credentials fail before token creation;
       # a green run that enumerated nothing is not a successful report.
       - name: Check the branch report App credentials are configured
         id: creds
+        if: steps.policy_admission.outputs.manual == 'true' || steps.current_policy.outputs.authorized == 'true'
         env:
-          CLIENT_ID_SET: ${{ secrets.BRANCH_REPORT_APP_CLIENT_ID != '' }}
-          KEY_SET: ${{ secrets.BRANCH_REPORT_APP_PRIVATE_KEY != '' }}
+          CLIENT_ID_SET: ${{ env.BRANCH_REPORT_APP_CLIENT_ID != '' }}
+          KEY_SET: ${{ env.BRANCH_REPORT_APP_PRIVATE_KEY != '' }}
         run: |
           missing=""
           [ "$CLIENT_ID_SET" = "true" ] || missing="$missing BRANCH_REPORT_APP_CLIENT_ID"
@@ -87,10 +211,10 @@ jobs:
             {
               echo "### Branch report did not run"
               echo
-              echo "Missing Actions secret(s):${missing}. Nothing was enumerated."
+              echo "Missing Infisical report secret(s):${missing}. Nothing was enumerated."
               echo "See README, \"Weekly cleanup\"."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Missing Actions secret(s):${missing}. The branch report App must be configured."
+            echo "::error::Missing Infisical report secret(s):${missing}. The branch report App must be configured."
             exit 1
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"
@@ -99,18 +223,23 @@ jobs:
       # Default post-job token revocation remains enabled.
       - name: Mint a token for the report
         id: report-token
-        if: steps.creds.outputs.configured == 'true'
+        if: steps.creds.outputs.configured == 'true' && (steps.policy_admission.outputs.manual == 'true' || steps.current_policy.outputs.authorized == 'true')
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ secrets.BRANCH_REPORT_APP_CLIENT_ID }}
-          private-key: ${{ secrets.BRANCH_REPORT_APP_PRIVATE_KEY }}
+          client-id: ${{ env.BRANCH_REPORT_APP_CLIENT_ID }}
+          private-key: ${{ env.BRANCH_REPORT_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           permission-contents: read
           permission-pull-requests: read
           permission-metadata: read
 
+      - name: Clear fetched report App credentials from subsequent steps
+        if: always()
+        run: |
+          printf '%s\n' 'BRANCH_REPORT_APP_CLIENT_ID=' 'BRANCH_REPORT_APP_PRIVATE_KEY=' >> "$GITHUB_ENV"
+
       - name: Report branches
-        if: steps.creds.outputs.configured == 'true'
+        if: steps.creds.outputs.configured == 'true' && (steps.policy_admission.outputs.manual == 'true' || steps.current_policy.outputs.authorized == 'true')
         env:
           GH_TOKEN: ${{ steps.report-token.outputs.token }}
           APPLY: '0'
@@ -126,16 +255,108 @@ jobs:
     # Existing scheduled Apps, environment and sync stay unchanged. Only the
     # opted-in schedule can enter this credential path after authorization.
     environment: maintenance-apps
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # Runs again inside this job on every partial retry. The original
+      # mode is a ceiling, never proof of current scheduled authorization.
+      - name: Validate credential admission
+        id: policy_admission
+        env:
+          SELECTED_APPLY: ${{ needs.authorize.outputs.apply }}
+          DISPATCH_APPLY: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.apply) || 'null' }}
+          POLICY_IDENTITY_ID_SET: ${{ vars.BRANCH_POLICY_IDENTITY_ID != '' }}
+        run: bash scripts/maintenance-current-mode.sh admit branch 1
+
+      - name: Fetch MAINTENANCE_POLICY_APP_CLIENT_ID
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        timeout-minutes: 2
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18, official Infisical release tag
+        with:
+          method: oidc
+          identity-id: ${{ vars.BRANCH_POLICY_IDENTITY_ID }}
+          oidc-audience: https://app.infisical.com
+          domain: https://app.infisical.com
+          project-slug: crossroads-ci-maintenance-policy-reader
+          env-slug: prod
+          secret-path: /
+          secret-name: MAINTENANCE_POLICY_APP_CLIENT_ID
+          include-imports: false
+          recursive: false
+          export-type: env
+
+      - name: Fetch MAINTENANCE_POLICY_APP_PRIVATE_KEY
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        timeout-minutes: 2
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18, official Infisical release tag
+        with:
+          method: oidc
+          identity-id: ${{ vars.BRANCH_POLICY_IDENTITY_ID }}
+          oidc-audience: https://app.infisical.com
+          domain: https://app.infisical.com
+          project-slug: crossroads-ci-maintenance-policy-reader
+          env-slug: prod
+          secret-path: /
+          secret-name: MAINTENANCE_POLICY_APP_PRIVATE_KEY
+          include-imports: false
+          recursive: false
+          export-type: env
+
+      - name: Check the policy reader pair is complete
+        id: policy_creds
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        env:
+          CLIENT_ID_SET: ${{ env.MAINTENANCE_POLICY_APP_CLIENT_ID != '' }}
+          KEY_SET: ${{ env.MAINTENANCE_POLICY_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$CLIENT_ID_SET" != true ] || [ "$KEY_SET" != true ]; then
+            echo "::error::The maintenance policy reader pair is incomplete."
+            exit 1
+          fi
+          echo 'configured=true' >> "$GITHUB_OUTPUT"
+
+      # This pin has no permission-variables input. Inherit only the dedicated
+      # App's verified Variables read + Metadata read grants, on CI alone.
+      - name: Mint a CI-only policy token
+        id: policy_token
+        if: steps.policy_admission.outputs.scheduled == 'true' && steps.policy_creds.outputs.configured == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ env.MAINTENANCE_POLICY_APP_CLIENT_ID }}
+          private-key: ${{ env.MAINTENANCE_POLICY_APP_PRIVATE_KEY }}
+          owner: crossroads-hq
+          repositories: crossroads-ci
+          skip-token-revoke: false
+
+      - name: Clear fetched policy credentials from subsequent steps
+        id: clear_policy
+        if: always() && steps.policy_admission.outputs.scheduled == 'true'
+        run: |
+          printf '%s\n' 'MAINTENANCE_POLICY_APP_CLIENT_ID=' 'MAINTENANCE_POLICY_APP_PRIVATE_KEY=' >> "$GITHUB_ENV"
+
+      - name: Read current scheduled opt-in
+        id: current_policy
+        if: steps.policy_admission.outputs.scheduled == 'true'
+        timeout-minutes: 2
+        env:
+          SELECTED_APPLY: ${{ needs.authorize.outputs.apply }}
+          DISPATCH_APPLY: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.apply) || 'null' }}
+          POLICY_IDENTITY_ID_SET: ${{ vars.BRANCH_POLICY_IDENTITY_ID != '' }}
+          POLICY_APP_SLUG: ${{ steps.policy_token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.policy_token.outputs.token }}
+        run: bash scripts/maintenance-current-mode.sh check branch 1
+
       # Presence only. Missing or partial credentials fail before token creation;
       # a green run that enumerated nothing is not a successful report.
       - name: Check the branch scheduled cleanup App credentials are configured
         id: creds
+        if: steps.current_policy.outputs.authorized == 'true'
         env:
           CLIENT_ID_SET: ${{ secrets.BRANCH_CLEANER_APP_CLIENT_ID != '' }}
           KEY_SET: ${{ secrets.BRANCH_CLEANER_APP_PRIVATE_KEY != '' }}
@@ -159,7 +380,7 @@ jobs:
       # Default post-job token revocation remains enabled.
       - name: Mint a token for the scheduled cleanup
         id: cleaner-token
-        if: steps.creds.outputs.configured == 'true'
+        if: steps.creds.outputs.configured == 'true' && (steps.current_policy.outputs.authorized == 'true')
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.BRANCH_CLEANER_APP_CLIENT_ID }}
@@ -170,7 +391,7 @@ jobs:
           permission-metadata: read
 
       - name: Clean branches
-        if: steps.creds.outputs.configured == 'true'
+        if: steps.creds.outputs.configured == 'true' && (steps.current_policy.outputs.authorized == 'true')
         env:
           GH_TOKEN: ${{ steps.cleaner-token.outputs.token }}
           APPLY: '1'
