@@ -239,6 +239,18 @@ jobs:
       # (crossroads-ui, a public-by-design PostHog key) had to be reproduced
       # locally just to learn what was flagged. Exit code 1 on leaks
       # fails the job exactly as the wrapper did.
+      #
+      # The exit code alone is not enough: gitleaks 8.30.1 can log a git error
+      # and still exit 0. A committed `.gitattributes` line `*.txt bad!attr`
+      # gives `ERR [git] ... not a valid attribute name`, `ERR error="stderr
+      # is not empty"` and `0 commits scanned`, then "no leaks found" -- and
+      # the checkout here is the PR's own merge commit, so a PR could add that
+      # line next to a secret and pass. So the combined output is teed to a
+      # log, and any ERR or FTL line from gitleaks' logger (zerolog's console
+      # format, `3:04PM ERR ...`, colour codes stripped) fails the step, as
+      # does gitleaks' own "partial scan completed in " message. The -v
+      # finding output carries no timestamp, so cannot match. Same check as
+      # _secret-sweep.yml.
       - name: Scan for leaked credentials
         env:
           GITLEAKS_VERSION: 8.30.1
@@ -254,5 +266,38 @@ jobs:
           (cd "${RUNNER_TEMP}" \
             && echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c - \
             && tar -xzf gitleaks.tar.gz gitleaks)
+          log="${RUNNER_TEMP}/gitleaks.log"
+          # A valid .gitattributes line such as `*.txt -diff` or `*.txt binary`
+          # logs nothing and makes `git log -p` print "Binary files ...
+          # differ" in place of the text, so gitleaks would scan nothing and
+          # pass. info/attributes outranks every .gitattributes, and `!diff`
+          # leaves the attribute unspecified, so git goes back to its own
+          # check of whether a file is binary.
+          attributes=$(git rev-parse --git-path info/attributes)
+          mkdir -p "$(dirname "${attributes}")"
+          printf '* !diff\n' >> "${attributes}"
+
+          set +e
           "${RUNNER_TEMP}/gitleaks" git --redact -v --no-banner --exit-code 1 \
-            --log-opts="--full-history --diff-filter=tuxdb HEAD" .
+            --log-opts="--full-history --diff-filter=tuxdb HEAD" . 2>&1 | tee "${log}"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          status=${statuses[0]}
+
+          # A failed tee means an incomplete log, which cannot show there
+          # were no errors.
+          if [ "${statuses[1]}" != 0 ]; then
+            echo "::error::Could not write gitleaks' log (tee exit ${statuses[1]}), so the scan cannot be checked for logged errors."
+            exit 1
+          fi
+          # grep without -q reads all its input: an early exit would SIGPIPE
+          # sed, and pipefail would turn a match into "no errors".
+          if sed $'s/\x1b\\[[0-9;]*m//g' "${log}" | grep -E '^[0-9]{1,2}:[0-9]{2}[AP]M (ERR|FTL) ' >/dev/null; then
+            echo "::error::gitleaks logged an error (ERR or FTL above; gitleaks exit ${status}), so its result cannot be trusted. Fix the cause, for example a malformed .gitattributes, and re-run."
+            exit 1
+          fi
+          if grep -q 'partial scan completed in ' "${log}"; then
+            echo "::error::gitleaks completed only a partial scan (gitleaks exit ${status}), so its result cannot be trusted."
+            exit 1
+          fi
+          exit "${status}"
