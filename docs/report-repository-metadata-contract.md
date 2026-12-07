@@ -57,10 +57,14 @@ hyphen characters starting alphanumeric. Missing/unknown/accessor/non-enumerable
 metadata, decorated response records, arrays, redirects, `206`, `304`, auth/error
 statuses, non-null Link, alternate routes and missing responses fail closed.
 
-Body must be a Node Buffer. Intrinsic view metadata determines the view bytes;
+Body must pass both the Node Buffer check and the intrinsic Uint8Array brand
+check; wider, signed and clamped typed arrays carrying Buffer.prototype fail.
+Intrinsic view metadata determines the view bytes;
 caller decorations such as `length`, `buffer`, `copy` and iteration are ignored.
-Bytes are copied before validation or exposure. Successful evidence and replay
-return independent records and buffers; returned buffers remain caller-mutable.
+Bytes are copied into dedicated, exact-sized, non-pooled backing storage before
+validation or exposure. Successful evidence and replay return independent records
+and buffers, including their public backing ArrayBuffers (offset zero, backing
+length equal to body length); returned buffers remain caller-mutable.
 
 ## Original object and consumed fields
 
@@ -165,7 +169,7 @@ into a one-item branch array, adding a shared core helper or live transport was
 rejected because each would broaden the reviewed source boundary.
 
 Run `node --test scripts/report-repository-metadata.test.js`; the existing fleet
-glob discovers the synthetic suite and eight deliberate mutation canaries.
+glob discovers the synthetic suite and ten deliberate mutation canaries.
 Operational coverage, actual classifier consumption/accounting/privacy, private
 delivery, provider/auth tests, lifecycle evidence, policy ratification and live
 acceptance remain incomplete. This source story changes no workflow, roster,

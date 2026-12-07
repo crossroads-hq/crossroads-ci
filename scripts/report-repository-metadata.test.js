@@ -263,7 +263,7 @@ const canaries = [
     const bytes = Buffer.from(body().toString().replace('"id":12345', '"id":9007199254740991.1'));
     failure(await a.captureRepositoryMetadata(c, () => response(bytes)), "invalid_object_body");
   }],
-  ["raw byte copy", "return Buffer.from(new Uint8Array(viewBuffer.call(value), viewOffset.call(value), size));", "return value;", async a => {
+  ["raw byte copy", "const bytes = Buffer.alloc(size);\n  bytes.set(new Uint8Array(viewBuffer.call(value), viewOffset.call(value), size));\n  return bytes;", "return value;", async a => {
     const bytes = body(); const original = Buffer.from(bytes);
     const result = await a.captureRepositoryMetadata(config(), () => response(bytes));
     bytes[0] = 32; assert.deepEqual(result.raw_body_bytes, original);
@@ -278,6 +278,21 @@ const canaries = [
     const r = response(); Object.defineProperty(r, "then", { enumerable: true, get() { hits++; return undefined; } });
     failure(await a.captureRepositoryMetadata(config(), () => r), "invalid_response");
     assert.equal(hits, 0);
+  }],
+  ["dedicated backing storage", "const bytes = Buffer.alloc(size);", "const bytes = Buffer.allocUnsafe(size);", async a => {
+    const first = await a.captureRepositoryMetadata(config(), () => response());
+    const replayed = a.replayRepositoryMetadata(first);
+    for (const e of [first, replayed]) {
+      assert.equal(e.raw_body_bytes.byteOffset, 0);
+      assert.equal(e.raw_body_bytes.buffer.byteLength, e.raw_body_bytes.byteLength);
+    }
+    assert.notEqual(first.raw_body_bytes.buffer, replayed.raw_body_bytes.buffer);
+  }],
+  ["intrinsic byte brand", "!Buffer.isBuffer(value) || !isUint8Array(value)", "!Buffer.isBuffer(value)", async a => {
+    const bytes = body(); const padded = Buffer.concat([bytes, Buffer.alloc(bytes.length % 2, 32)]);
+    const forged = new Uint16Array(padded.length / 2); new Uint8Array(forged.buffer).set(padded);
+    Object.setPrototypeOf(forged, Buffer.prototype);
+    failure(await a.captureRepositoryMetadata(config(), () => response(forged)), "invalid_response");
   }],
   ["replay reconstruction", 'if (!matches(savedEvidence, result)) reject("invalid_evidence");', "", async a => {
     const result = await a.captureRepositoryMetadata(config(), () => response()); result.projection.default_branch = "lie";
@@ -302,4 +317,38 @@ test("Buffer subviews preserve only view bytes; forged Buffer shapes fail closed
   const bytes = body(); const backing = Buffer.concat([Buffer.from("X"), bytes, Buffer.from("Y")]);
   assert.deepEqual((await good(config(), backing.subarray(1, -1))).raw_body_bytes, bytes);
   failure(await good(config(), Object.create(Buffer.prototype)), "invalid_response");
+});
+
+test("short body capture/replay expose dedicated exact-sized independent backing buffers", async () => {
+  const bytes = body();
+  const backing = Buffer.concat([Buffer.from("prefix"), bytes, Buffer.from("suffix")]);
+  const input = backing.subarray(6, 6 + bytes.length);
+  const first = await good(config(), input);
+  const second = await good();
+  const replayed = replay(first);
+  for (const e of [first, second, replayed]) {
+    assert.equal(e.state, "capture_complete_unaccepted");
+    assert.equal(e.raw_body_bytes.byteOffset, 0);
+    assert.equal(e.raw_body_bytes.buffer.byteLength, e.raw_body_bytes.byteLength);
+    assert.notEqual(e.raw_body_bytes.buffer, input.buffer);
+  }
+  assert.notEqual(first.raw_body_bytes.buffer, second.raw_body_bytes.buffer);
+  assert.notEqual(first.raw_body_bytes.buffer, replayed.raw_body_bytes.buffer);
+  new Uint8Array(first.raw_body_bytes.buffer).fill(32);
+  assert.deepEqual(input, bytes);
+  assert.deepEqual(replayed.raw_body_bytes, bytes);
+  assert.deepEqual(second.raw_body_bytes, bytes);
+});
+
+for (const View of [Uint16Array, Uint8ClampedArray, Int8Array, Float32Array]) test(`rejects malformed ${View.name} Buffer shape in capture/replay`, async () => {
+  const bytes = body();
+  const padding = (View.BYTES_PER_ELEMENT - bytes.length % View.BYTES_PER_ELEMENT) % View.BYTES_PER_ELEMENT;
+  const padded = Buffer.concat([bytes, Buffer.alloc(padding, 32)]);
+  const forged = new View(padded.length / View.BYTES_PER_ELEMENT);
+  new Uint8Array(forged.buffer).set(padded);
+  Object.setPrototypeOf(forged, Buffer.prototype);
+  assert.equal(Buffer.isBuffer(forged), true, "prototype-only Buffer check would admit this shape");
+  failure(await good(config(), forged), "invalid_response");
+  const saved = await good(config(), padded); saved.raw_body_bytes = forged;
+  failure(replay(saved), "invalid_evidence");
 });

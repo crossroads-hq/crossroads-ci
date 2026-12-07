@@ -1,6 +1,6 @@
 // Passive synthetic singleton-object library; import starts no work.
 const { createHash } = require("node:crypto");
-const { isPromise } = require("node:util").types;
+const { isPromise, isUint8Array } = require("node:util").types;
 
 const VERSION = "crossroads-ci.repository-metadata-capture/1";
 const BOUNDS = Object.freeze({ object_bytes: 8388608, url_bytes: 16384, default_branch_bytes: 4096, json_nesting: 64 });
@@ -33,10 +33,14 @@ const viewLength = viewGet("byteLength");
 const viewOffset = viewGet("byteOffset");
 const viewBuffer = viewGet("buffer");
 function copyBytes(value, maximum) {
-  if (!Buffer.isBuffer(value)) reject("invalid_response");
+  if (!Buffer.isBuffer(value) || !isUint8Array(value)) reject("invalid_response");
   const size = viewLength.call(value);
   if (size > maximum) reject("bounds_exceeded");
-  return Buffer.from(new Uint8Array(viewBuffer.call(value), viewOffset.call(value), size));
+  // Small Buffer.from(view) copies share Node's allocation pool. Exposed raw
+  // evidence must own exactly its bytes, including through the public .buffer.
+  const bytes = Buffer.alloc(size);
+  bytes.set(new Uint8Array(viewBuffer.call(value), viewOffset.call(value), size));
+  return bytes;
 }
 
 function normalizeConfig(input) {
