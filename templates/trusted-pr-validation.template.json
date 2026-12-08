@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_BLUEPRINT_NO_EXECUTOR",
+  "graph_version": "dyr01-s2-v1",
+  "source_policy": {"repository_id": "1343918015", "path": ".github/workflows/trusted-pr-validation.yml", "sha": null, "selection": "external repository/path/full SHA; never moving main"},
+  "target": {"repository_id": "1343918015", "ref": "refs/heads/main", "events": ["pull_request", "merge_group"], "same_repository_pr_only": true},
+  "identity": {"envelope": ["source.repository_id", "source.path", "source.sha", "target_repository_id", "event", "run.id", "run.attempt", "graph_version"], "pull_request": ["pull_request_number", "head_sha", "base_sha", "base_ref", "event_sha", "checkout_sha", "ref"], "merge_group": ["group_sha", "base_sha", "base_ref", "checkout_sha", "ref"], "checkout_binding": "PR checkout_sha=event_sha; merge_group checkout_sha=group_sha; never head_sha substitution"},
+  "direct_groups": ["changes", "workflow-lint", "scripts", "supply-chain"],
+  "direct_success_only": true,
+  "allow_skipped": [],
+  "capabilities": {"persist_checkout_credentials": false, "inherited_secrets": false, "write": false, "oidc": false, "app_keys": false, "environments": false, "credential_fallback": false},
+  "candidate_inputs": ["event-bound immutable checkout bytes; intentionally untrusted code/data"],
+  "trusted_inputs": ["reviewed governed immutable source/config", "server event/context", "complete same-run/attempt native scheduler results"],
+  "forbidden_trusted_inputs": ["candidate checkout/code/hooks", "candidate cache/artifact/workspace", "candidate outputs/stdout/receipts as authority"],
+  "jobs": [
+    {"id": "context", "needs": [], "zone": "trusted", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read", "actions": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["native-context"]},
+    {"id": "changes", "needs": ["context"], "zone": "trusted", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read", "actions": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["applicability"]},
+    {"id": "workflow-lint", "needs": ["changes"], "zone": "candidate", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["candidate-checkout", "lint-tools", "actionlint", "zizmor"]},
+    {"id": "scripts", "needs": ["changes"], "zone": "candidate", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["candidate-checkout", "script-checks"]},
+    {"id": "dependency-review", "needs": ["changes"], "zone": "candidate", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["candidate-checkout", "dependency-diff"]},
+    {"id": "lockfile-applicability", "needs": ["changes"], "zone": "trusted", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read", "actions": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["lockfile-rule"]},
+    {"id": "secret-scan", "needs": ["changes"], "zone": "candidate", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["candidate-checkout", "gitleaks"]},
+    {"id": "supply-chain", "needs": ["dependency-review", "lockfile-applicability", "secret-scan"], "zone": "trusted", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read", "actions": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["supply-aggregate"]},
+    {"id": "evaluator", "needs": ["context", "changes", "workflow-lint", "scripts", "supply-chain", "dependency-review", "lockfile-applicability", "secret-scan"], "zone": "trusted", "runner": "ubuntu-24.04", "fresh_vm": true, "permissions": {"contents": "read", "actions": "read"}, "condition": "!cancelled()", "continue_on_error": false, "matrix": null, "steps": ["native-evaluator", "policy-comparator"]}
+  ]
+}
