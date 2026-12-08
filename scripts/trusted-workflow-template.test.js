@@ -13,6 +13,9 @@ const bytes = fs.readFileSync(path.join(root, templatePath));
 const template = JSON.parse(bytes);
 const graph = JSON.parse(fs.readFileSync(path.join(root, "templates/trusted-pr-validation.graph.json")));
 const GROUPS = ["changes", "workflow-lint", "scripts", "supply-chain"];
+// Zones are pinned by job id, not taken from each job's own label, so relabelling
+// a trusted job as candidate cannot lift the candidate-code restrictions below.
+const TRUSTED_JOBS = ["context", "changes", "lockfile-applicability", "supply-chain", "evaluator"];
 const copy = value => structuredClone(value);
 const sha = (value, size) => typeof value === "string" && new RegExp(`^[a-f0-9]{${size}}$`, "u").test(value) && value.length === size;
 
@@ -57,14 +60,23 @@ function inspect(t, g) {
   const sources = new Set(["blueprint", "unresolved", ...g.sources.map(s => s.id)]);
   const reached = new Set();
   function reach(id) { assert.ok(leaves.has(id)); if (reached.has(id)) return; reached.add(id); leaves.get(id).requires.forEach(reach); }
+  function closure(steps) {
+    const seen = new Set();
+    const walk = id => { if (seen.has(id)) return; seen.add(id); leaves.get(id).requires.forEach(walk); };
+    steps.forEach(walk);
+    return seen;
+  }
   for (const j of t.jobs) {
     assert.deepEqual(Object.keys(j).sort(), ["id","needs","zone","runner","fresh_vm","permissions","condition","continue_on_error","matrix","steps"].sort());
-    assert.ok(["trusted", "candidate"].includes(j.zone));
+    assert.equal(j.zone, TRUSTED_JOBS.includes(j.id) ? "trusted" : "candidate", `zone of ${j.id} is pinned`);
     assert.equal(j.runner, "ubuntu-24.04"); assert.equal(j.fresh_vm, true);
     assert.equal(j.condition, "!cancelled()"); assert.equal(j.continue_on_error, false); assert.equal(j.matrix, null);
     assert.deepEqual(j.permissions, j.zone === "trusted" ? { contents:"read", actions:"read" } : { contents:"read" });
     assert.ok(j.steps.length > 0); j.steps.forEach(reach);
-    if (j.zone === "trusted") assert.ok(!j.steps.includes("candidate-checkout"));
+    if (j.zone === "trusted") for (const id of closure(j.steps)) {
+      // Transitive: no operation reachable from a trusted job may check out or consume candidate bytes.
+      assert.ok(id !== "candidate-checkout" && !("candidate" in leaves.get(id)), `trusted ${j.id} reaches candidate operation ${id}`);
+    }
   }
   assert.equal(reached.size, leaves.size, "every leaf must be reachable and classified");
   for (const l of g.leaves) { assert.ok(sources.has(l.source)); assert.ok(["specified","unverified","unimplemented"].includes(l.status)); }
@@ -137,3 +149,21 @@ for (const [name, mutate] of [
   ["false graph closure", g => g.closure = "verified"],
   ["template substitution", g => g.template_sha256 = "a".repeat(64)],
 ]) test(`rejects ${name}`, () => { const g = copy(graph); mutate(g); assert.throws(() => inspect(template,g)); });
+// Trust-zone bypasses: each mutation is otherwise self-consistent across template
+// and graph, so it must be caught by the zone pin or the trusted closure check.
+for (const [name, mutateT, mutateG, reason] of [
+  ["evaluator relabelled candidate with candidate checkout", t => {
+    const e = t.jobs.find(j => j.id === "evaluator");
+    e.zone = "candidate"; e.permissions = { contents:"read" }; e.steps.push("candidate-checkout");
+  }, g => g.jobs.find(j => j.id === "evaluator").steps.push("candidate-checkout"), /zone of evaluator is pinned/u],
+  ["context relabelled candidate", t => {
+    const c = t.jobs.find(j => j.id === "context");
+    c.zone = "candidate"; c.permissions = { contents:"read" };
+  }, () => {}, /zone of context is pinned/u],
+  ["trusted leaf transitively requires candidate checkout", () => {},
+    g => g.leaves.find(l => l.id === "native-evaluator").requires.push("candidate-checkout"),
+    /trusted evaluator reaches candidate operation candidate-checkout/u],
+]) test(`rejects ${name}`, () => {
+  const t = copy(template), g = copy(graph); mutateT(t); mutateG(g);
+  assert.throws(() => inspect(t, g), reason);
+});
