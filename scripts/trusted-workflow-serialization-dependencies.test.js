@@ -41,7 +41,7 @@ function packages(xs) {
   assert.ok(Array.isArray(xs)); assert.equal(xs.length, 3);
   assert.deepEqual(xs.map(x => x.name), ['aeson', 'base', 'bytestring']);
   for (const p of xs) {
-    keys(p, 'name version metadata_sha256 source_sha256'); text(p.version);
+    keys(p, 'name version metadata_sha256 source_sha256'); text(p.version); assert.match(p.version, /^\d+\.\d+(?:\.\d+){0,2}$/);
     digest(p.metadata_sha256); digest(p.source_sha256);
   }
 }
@@ -59,7 +59,7 @@ function shape(x) {
     assert.equal(x.resolution, null); assert.equal(x.source, null); assert.equal(x.build, null); return;
   }
   keys(x.resolution, 'record_sha256 compiler packages complete'); digest(x.resolution.record_sha256);
-  text(x.resolution.compiler); packages(x.resolution.packages); assert.equal(x.resolution.complete, true);
+  text(x.resolution.compiler); assert.match(x.resolution.compiler, /^fixture-ghc-\d+\.\d+$/); packages(x.resolution.packages); assert.equal(x.resolution.complete, true);
   keys(x.source, 'compiler_sha256 packages complete'); digest(x.source.compiler_sha256);
   packages(x.source.packages); assert.equal(x.source.complete, true);
   assert.deepEqual(x.source.packages, x.resolution.packages);
@@ -115,6 +115,15 @@ test('declaration-only is unknown, never range-as-resolution', () => {
 });
 for (const sample of [resolved, linked]) test(`${sample.layer} is consistency only, with wire/runtime unknown`, () => {
   assert.deepEqual(compare(sample, clone(sample)), { state: 'consistent_unaccepted', reason: 'POLICY_MATCH_NOT_AUTHENTICATED', layer: sample.layer, wire: 'UNKNOWN', runtime: 'UNVERIFIED' });
+});
+for (const version of ['>=1.4 && <2.3', '*', 'unknown', 'fixture-ghc-404.1']) test(`matching range/unknown/compiler-as-package version rejects: ${version}`, () => {
+  const bad = clone(linked);
+  for (const section of ['resolution', 'source', 'build']) bad[section].packages[0].version = version;
+  assert.equal(compare(bad, bad).state, 'indeterminate');
+});
+for (const compiler of ['>=8', '101.1', 'unknown']) test(`matching range/package-as-compiler label rejects: ${compiler}`, () => {
+  const bad = clone(linked); bad.resolution.compiler = compiler; bad.build.compiler = compiler;
+  assert.equal(compare(bad, bad).state, 'indeterminate');
 });
 test('self-consistent forgery counterexample: all identity layers fabricated together', () => {
   const forgery = clone(linked); forgery.context.run.id = 'forged-run'; forgery.build.asset_sha256 = '5656565656565656565656565656565656565656565656565656565656565656';
