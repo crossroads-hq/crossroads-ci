@@ -16,6 +16,7 @@ const POLICY = 'dyr01-s6-no-exemptions-v1';
 const keys = (x, names) => assert.deepEqual(Object.keys(x).sort(), names.split(' ').sort());
 const unique = xs => assert.equal(new Set(xs).size, xs.length);
 const bounded = (xs, max) => assert.ok(Array.isArray(xs) && xs.length <= max);
+const nonempty = x => typeof x === 'string' && x.length > 0;
 const raw = xs => { bounded(xs,65536); assert.ok(xs.every(x => Number.isInteger(x) && x >= 0 && x <= 255)); };
 
 test('requirements bind exact predecessors, source locations and retained policy', () => {
@@ -49,7 +50,7 @@ function context(event='pull_request') {
 function validateContext(c) {
   keys(c,'source target_repository_id event run graph_version candidate'); keys(c.source,'repository_id path sha'); keys(c.run,'id attempt');
   for (const x of [c.source.repository_id,c.target_repository_id,c.run.id,c.run.attempt]) assert.match(x,/^[1-9][0-9]*$/u);
-  assert.match(c.source.sha,/^[a-f0-9]{40}$/u); assert.ok(c.source.path && c.graph_version);
+  assert.match(c.source.sha,/^[a-f0-9]{40}$/u); assert.ok(nonempty(c.source.path) && nonempty(c.graph_version));
   const p=c.candidate; assert.equal(p.kind,c.event); assert.equal(p.base_ref,'refs/heads/main');
   if(c.event==='pull_request') {
     keys(p,'kind pull_request_number head_sha base_sha base_ref event_sha checkout_sha ref');
@@ -71,14 +72,15 @@ function validateOriginal(o, unit) {
   bounded(o.diagnostics,128); bounded(o.errors,16); raw(o.raw_stdout); raw(o.raw_stderr);
   unique(o.diagnostics.map(x=>x.id)); unique(o.errors.map(x=>x.id));
   for(const d of o.diagnostics) {
-    keys(d,'id origin severity code message line column raw'); assert.ok(d.id && d.origin && d.severity && d.message);
+    keys(d,'id origin severity code message line column raw');
+    assert.ok([d.id,d.origin,d.severity,d.message].every(nonempty)); assert.ok(d.code===null || nonempty(d.code));
     assert.ok(Number.isInteger(d.line) && d.line>0 && Number.isInteger(d.column) && d.column>0); raw(d.raw);
   }
-  for(const e of o.errors) { keys(e,'id origin message raw'); assert.ok(e.id && e.origin && e.message); raw(e.raw); }
+  for(const e of o.errors) { keys(e,'id origin message raw'); assert.ok([e.id,e.origin,e.message].every(nonempty)); raw(e.raw); }
   keys(o.completion,'kind exit_code');
   assert.ok(['no_findings','findings','helper_failure','indeterminate','NOT_APPLICABLE'].includes(o.classification));
   if(unit.applicability==='NOT_APPLICABLE') {
-    assert.ok(unit.reason); assert.equal(o.classification,'NOT_APPLICABLE');
+    assert.ok(nonempty(unit.reason)); assert.equal(o.classification,'NOT_APPLICABLE');
     assert.deepEqual(o.completion,{kind:'not_invoked',exit_code:null});
     assert.deepEqual([o.diagnostics,o.errors,o.raw_stdout,o.raw_stderr],[[],[],[],[]]);
   } else {
@@ -104,7 +106,7 @@ function reconcile(expected, observed) {
     const states=[];
     for(const unit of expected.units) {
       keys(unit,'id workflow job step helper helper_identity applicability reason');
-      assert.ok(unit.id && unit.workflow && unit.job && unit.step && unit.helper_identity);
+      assert.ok([unit.id,unit.workflow,unit.job,unit.step].every(nonempty));
       assert.ok(['shellcheck','pyflakes'].includes(unit.helper));
       keys(unit.helper_identity,'source config executable argv stdin environment cwd');
       for(const k of ['source','config','executable','stdin','environment','cwd']) assert.match(unit.helper_identity[k],/^[a-f0-9]{64}$/u);
@@ -269,3 +271,24 @@ test('self-consistent fabricated context, observations and parent are not authen
   assert.deepEqual(reconcile(f.expected,f.observed),positive);
   assert.equal(spec.future_workflow_sha,null);assert.equal(spec.implementation,'UNIMPLEMENTED');
 });
+for(const [field,value] of [['path',true],['path',7],['path',''],['graph_version',7],['graph_version',true],['graph_version','']])
+  check(`matching malformed context ${field}=${JSON.stringify(value)}`,undefined,(o,e)=>{
+    const contexts=[e.context,o.context,...o.originals.map(x=>x.context),...o.units.map(x=>x.context)];
+    for(const c of contexts) {if(field==='path')c.source.path=value;else c.graph_version=value;}
+  },'INVALID_ACCOUNTING');
+for(const field of ['id','workflow','job','step']) for(const value of [true,7,''])
+  check(`matching malformed unit ${field}=${JSON.stringify(value)}`,['no_findings'],(o,e)=>{
+    e.units[0][field]=value;o.originals[0].unit[field]=value;if(field==='id')o.units[0].id=value;
+  },'INVALID_ACCOUNTING');
+for(const value of [true,7,'']) check(`matching malformed N/A reason=${JSON.stringify(value)}`,['NOT_APPLICABLE'],(o,e)=>{
+  e.units[0].reason=value;o.originals[0].unit.reason=value;
+},'INVALID_ACCOUNTING');
+for(const field of ['id','origin','severity','code','message']) check(`matching malformed diagnostic ${field}`,['findings'],o=>{
+  o.originals[0].diagnostics[0][field]=true;
+  for(const k of STAGES)o.units[0].stages[k][0][field]=true;
+  o.units[0].filters[0].original[field]=true;o.parent.diagnostics[0].diagnostic[field]=true;
+  if(field==='id')o.units[0].filters[0].id=true;
+},'INVALID_ACCOUNTING');
+for(const field of ['id','origin','message']) check(`matching malformed error ${field}`,['helper_failure'],o=>{
+  o.originals[0].errors[0][field]=7;o.units[0].errors[0][field]=7;o.parent.errors[0].error[field]=7;
+},'INVALID_ACCOUNTING');
