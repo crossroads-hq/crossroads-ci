@@ -40,13 +40,15 @@ bytes per stream, 128 diagnostics, coordinates 1..999999 and normal exit codes
 0..255. These are conservative finite model limits, not observed runtime
 guarantees or measured production sizing. Exceeding them is indeterminate.
 Streams require exact byte arrays, strict UTF-8, completeness and encoding
-metadata; BOM, NUL, non-line control bytes, replacement decoding and combined
-or missing streams are unsupported. Original bytes and process fields remain
+metadata. Only TAB, LF and CR raw ASCII control bytes are permitted; BOM, NUL,
+other ASCII controls, replacement decoding and combined or missing streams are
+unsupported. Original bytes and process fields remain
 unchanged, including on failure. No cross-channel ordering claim is made.
 
 ShellCheck accepts one compact canonical JSON array, optionally with one LF.
 Each record has exactly the five actionlint-consumed fields: positive bounded
-line/column, positive integer code, a known level and nonempty message. The
+line/column, positive integer code, a known level and nonempty message without
+control characters. The
 test requires JSON re-encoding to reproduce the input, rejecting duplicate keys
 and noncanonical spelling. This narrow synthetic decoder-input subset avoids
 inventing a full parser. The actual JSON formatter was not inspected: extra

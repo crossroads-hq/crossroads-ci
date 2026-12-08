@@ -126,7 +126,7 @@
       "coordinate_max": 999999,
       "normal_exit_max": 255
     },
-    "encoding": "Exact byte arrays; strict UTF-8, no BOM/NUL or non-line control bytes. No replacement decoding. Limits are proposed model bounds, not measured upstream guarantees.",
+    "encoding": "Exact byte arrays; strict UTF-8. Only TAB, LF and CR raw ASCII control bytes are permitted; no BOM, NUL, other ASCII controls or replacement decoding. Limits are proposed model bounds, not measured upstream guarantees.",
     "streams": "Complete stdout and stderr kept separately with original bytes and completeness metadata, even on failure. Combined/lost/truncated/unknown streams are indeterminate. Nonempty stderr is outside the clean/findings subset, including Pyflakes syntax continuations.",
     "process": "Require enabled selection, construction, spawn, invocation, stdin write/close and wait. Preserve each stage, phase error, completion kind, exact normal exit or signal. Signal/timeout/cancel/unknown/pending never become no findings. These synthetic fields are requirements, not an actual provider receipt or scheduler fence.",
     "accounting": "Require zero discarded bytes and diagnostics. Any unknown, malformed, incomplete, unsupported, contradictory, swallowed or unaccounted information cannot produce no findings.",
@@ -139,7 +139,7 @@
         "3": "helper_failure",
         "4": "helper_failure"
       },
-      "grammar": "One compact canonical JSON array, optionally followed by one LF. Each record has exactly line,column,level,code,message (any key order); line/column 1..999999, positive safe integer code, level error/warning/info/style, nonempty message. Re-encoding must reproduce JSON bytes; duplicates, pretty whitespace, escapes that change on re-encoding and extra fields are unsupported. null is unsupported, never empty-array equivalence. This is a synthetic decoder-input subset; the real JSON emitter and additional fields are uninspected."
+      "grammar": "One compact canonical JSON array, optionally followed by one LF. Each record has exactly line,column,level,code,message (any key order); line/column 1..999999, positive safe integer code, level error/warning/info/style, nonempty message without control characters. Re-encoding must reproduce JSON bytes; duplicates, pretty whitespace, escapes that change on re-encoding and extra fields are unsupported. null is unsupported, never empty-array equivalence. This is a synthetic decoder-input subset; the real JSON emitter and additional fields are uninspected."
     },
     "pyflakes": {
       "source": "pyflakes:pyflakes/api.py",
