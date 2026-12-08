@@ -130,6 +130,10 @@ function reconcile(expected, observed) {
       }
       states.push(o.classification);
     }
+    reason='DESCENDANT_ACCOUNTING';
+    assert.equal(observed.descendants.length,expected.descendants.length); unique(observed.descendants.map(x=>x.id));
+    for(const id of expected.descendants) assert.deepEqual(observed.descendants.find(x=>x.id===id),{id,result:'success',completion:'complete'});
+    reason='INVALID_ACCOUNTING';
     classification=['helper_failure','indeterminate','findings'].find(x=>states.includes(x)) || 'no_findings';
     const p=observed.parent; keys(p,'mode completion classification exit_code diagnostics errors');
     assert.equal(p.mode,'checking'); assert.equal(p.completion,'complete');
@@ -142,9 +146,6 @@ function reconcile(expected, observed) {
     reason='PARENT_CONTRADICTION';
     assert.equal(p.classification,classification);
     assert.equal(p.exit_code,{no_findings:0,findings:1,helper_failure:3,indeterminate:3}[classification]);
-    reason='DESCENDANT_ACCOUNTING';
-    assert.equal(observed.descendants.length,expected.descendants.length); unique(observed.descendants.map(x=>x.id));
-    for(const id of expected.descendants) assert.deepEqual(observed.descendants.find(x=>x.id===id),{id,result:'success',completion:'complete'});
     if(classification!=='no_findings') { reason={findings:'CHILD_FINDINGS',helper_failure:'CHILD_FAILURE',indeterminate:'CHILD_INDETERMINATE'}[classification]; return reject(); }
     reason='GROUP_NOT_SUCCESS'; assert.equal(observed.groups.length,4); unique(observed.groups.map(x=>x.id));
     for(const id of GROUPS) assert.deepEqual(observed.groups.find(x=>x.id===id),{id,result:'success'});
@@ -196,6 +197,7 @@ check('parent omits helper error',['helper_failure'],o=>{o.parent.errors=[];},'I
 check('orphan parent error',['helper_failure'],o=>{o.parent.errors[0].unit='wrong-unit';},'INVALID_ACCOUNTING');
 check('parent rewrites callback error',['helper_failure'],o=>{o.parent.errors[0].error.message='ignored';},'INVALID_ACCOUNTING');
 check('missing descendant after early return',['helper_failure'],o=>{o.descendants.pop();},'DESCENDANT_ACCOUNTING');
+check('missing descendant precedes contradictory zero parent',['findings'],o=>{o.descendants.pop();o.parent.classification='no_findings';o.parent.exit_code=0;},'DESCENDANT_ACCOUNTING');
 for(const id of spec.unresolved_s2_leaves) check(`mandatory descendant ${id}`,undefined,o=>{o.descendants.find(x=>x.id===id).result='skipped';},'DESCENDANT_ACCOUNTING');
 for(const id of GROUPS) for(const result of ['failure','skipped','cancelled','unknown']) check(`direct ${id} ${result}`,undefined,o=>{o.groups.find(x=>x.id===id).result=result;},'GROUP_NOT_SUCCESS');
 check('duplicate descendant is not completeness',undefined,o=>{o.descendants[1]=clone(o.descendants[0]);},'DESCENDANT_ACCOUNTING');
