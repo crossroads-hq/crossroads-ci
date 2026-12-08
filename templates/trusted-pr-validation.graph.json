@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "graph_version": "dyr01-s2-v1",
+  "template_path": "templates/trusted-pr-validation.template.json",
+  "template_sha256": "612a36399b27930085cfb654c64e1218cde48257363e0b830bf6793f884e95c9",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "source_commit_policy": "Graph/template identity bound externally by reviewed commit and SHA256; no self-hash",
+  "jobs": [
+    {"id": "context", "needs": [], "steps": ["native-context"], "matrix_instances": ["context"]},
+    {"id": "changes", "needs": ["context"], "steps": ["applicability"], "matrix_instances": ["changes"]},
+    {"id": "workflow-lint", "needs": ["changes"], "steps": ["candidate-checkout", "lint-tools", "actionlint", "zizmor"], "matrix_instances": ["workflow-lint"]},
+    {"id": "scripts", "needs": ["changes"], "steps": ["candidate-checkout", "script-checks"], "matrix_instances": ["scripts"]},
+    {"id": "dependency-review", "needs": ["changes"], "steps": ["candidate-checkout", "dependency-diff"], "matrix_instances": ["dependency-review"]},
+    {"id": "lockfile-applicability", "needs": ["changes"], "steps": ["lockfile-rule"], "matrix_instances": ["lockfile-applicability"]},
+    {"id": "secret-scan", "needs": ["changes"], "steps": ["candidate-checkout", "gitleaks"], "matrix_instances": ["secret-scan"]},
+    {"id": "supply-chain", "needs": ["dependency-review", "lockfile-applicability", "secret-scan"], "steps": ["supply-aggregate"], "matrix_instances": ["supply-chain"]},
+    {"id": "evaluator", "needs": ["context", "changes", "workflow-lint", "scripts", "supply-chain", "dependency-review", "lockfile-applicability", "secret-scan"], "steps": ["native-evaluator", "policy-comparator"], "matrix_instances": ["evaluator"]}
+  ],
+  "applicability_rules": {"dependency_diff": {"pull_request": "required", "merge_group": "not_applicable_pr_only"}, "lockfiles": {"osv_scan": false, "npm_audit": false, "new_lockfile": "block_profile"}, "unknown": "unverified"},
+  "nested_reusable_calls": [],
+  "reference_expansion": ["lint/lint -> workflow-lint", "supply/dependency-review -> dependency-review", "supply/lockfile-checks -> lockfile-applicability (fixed disabled legs)", "supply/gitleaks -> secret-scan"],
+  "leaves": [
+    {"id": "native-context", "source": "blueprint", "requires": [], "status": "unimplemented", "rule": "Reject unknown source/event/target/run/attempt; preserve separate PR and merge-group tuples; no candidate execution"},
+    {"id": "applicability", "source": "blueprint", "requires": ["native-context"], "status": "specified", "rule": "Both allowed events run all four direct groups, including docs-only PRs; no path-skipped group"},
+    {"id": "candidate-checkout", "source": "checkout", "requires": ["action-bundles", "native-context"], "status": "unverified", "rule": "Explicit event candidate SHA and repository; persist-credentials=false; submodules=false; lfs=false; depth=0 only for secret-scan; no local actions/hooks"},
+    {"id": "lint-tools", "source": "lint", "requires": ["tool-assets", "fixed-config"], "status": "unverified", "rule": "Governed installer/commands/config must be extracted separately; never execute candidate installer"},
+    {"id": "actionlint", "source": "lint", "requires": ["lint-tools"], "status": "unverified", "command": "actionlint -color", "candidate": "workflow files are untrusted lint data; disable candidate configuration and auxiliary executable lookup"},
+    {"id": "zizmor", "source": "lint", "requires": ["lint-tools"], "status": "unverified", "command": "zizmor --min-severity=high .github/workflows/", "candidate": "workflow files are untrusted data; no candidate configuration or credential fallback"},
+    {"id": "script-checks", "source": "ci", "requires": ["suite-expansion", "fixed-config", "host-toolchain"], "status": "unverified", "operations": ["bash -n scripts/*.sh runner-host/*.sh", "shellcheck scripts/*.sh runner-host/*.sh", "node --test runner-host/*.test.js", "node --test scripts/*.test.js", "governance JSON parse and render", "scripts/check-gitleaks-pins.sh", "actions/*/action.yml parse; actions/*/*.js syntax", "node --test actions/*/*.test.js"], "candidate": "Candidate implementation may run as untrusted code; fixed harness/config cannot come from candidate. This wildcard inventory is NOT a closed descendant set"},
+    {"id": "dependency-diff", "source": "dependency-action", "requires": ["action-bundles", "native-context", "fixed-config"], "status": "unverified", "rule": "PR: immutable base/event-candidate diff, fail-on-severity=high, warn-only=false, comments=never; merge_group: explicit NOT_APPLICABLE because API leg is PR-only, successful job required; candidate output cannot justify N/A"},
+    {"id": "lockfile-rule", "source": "blueprint", "requires": ["native-context"], "status": "specified", "rule": "OSV and npm-audit disabled by fixed initial no-lockfile profile, not by candidate paths; inventory change invalidates profile and blocks wiring; job must succeed after checking governed profile"},
+    {"id": "gitleaks", "source": "supply", "requires": ["tool-assets", "fixed-config", "scan-semantics", "host-toolchain"], "status": "unverified", "command": "gitleaks git --redact -v --no-banner --exit-code 1 --log-opts=\"--full-history --diff-filter=tuxdb HEAD\" .", "rule": "Full event-candidate history; nonzero, incomplete scan, logger error, or incomplete log fails. Fixed governed config/ignore policy required; current reference is not asserted to supply it"},
+    {"id": "supply-aggregate", "source": "blueprint", "requires": [], "status": "specified", "rule": "Every direct need must be present and success; no skipped, missing, failed or continue-on-error child can yield success"},
+    {"id": "native-evaluator", "source": "blueprint", "requires": ["native-context", "fixed-config"], "status": "unimplemented", "rule": "Authenticate complete graph membership, source, child applicability, native job results and run/attempt before normalization; never trust parent-only result or candidate-produced evidence"},
+    {"id": "policy-comparator", "source": "comparator", "requires": ["native-evaluator"], "status": "specified", "rule": "evaluateTrustedGate(expected, observed); exactly four direct IDs; positive is consistent_unaccepted / POLICY_MATCH_NOT_AUTHENTICATED; never authoritative merge attestation"},
+    {"id": "action-bundles", "source": "unresolved", "requires": [], "status": "unverified", "rule": "checkout main+post dist/index.js and dependency-review main dist/index.js at their full source commits; metadata read, bundled bytes/transitive runtime not collected"},
+    {"id": "tool-assets", "source": "unresolved", "requires": [], "status": "unverified", "rule": "Checksums below copied from exact reference bytes; no asset fetched, installed or upstream checksum authenticated"},
+    {"id": "fixed-config", "source": "unresolved", "requires": [], "status": "unimplemented", "rule": "Separate immutable command/config/helpers and sealed paths from candidate code; no candidate PATH/config/plugin/hook may replace authority"},
+    {"id": "suite-expansion", "source": "unresolved", "requires": [], "status": "unverified", "rule": "Mandatory script/action/governance glob/helper descendants not inspected or executed; expansion intersects deferred review boundary; absent source is not an empty graph"},
+    {"id": "host-toolchain", "source": "unresolved", "requires": [], "status": "unverified", "rule": "Hosted image, Node24 runtime, bash, git, curl, tar, sha256sum, ruby/YAML, jq, shellcheck and python3 exact executable bytes/config not established by runner label"},
+    {"id": "scan-semantics", "source": "unresolved", "requires": [], "status": "unverified", "rule": "Deferred scan/helper audit not inspected or reused. Reference command text is provenance, not proof of complete/secure scan semantics"}
+  ],
+  "sources": [
+    {"id": "ci", "repository": "crossroads-hq/crossroads-ci", "commit": "842eaeaa59e578b55b0852df2116ea9840efce9a", "path": ".github/workflows/ci.yml", "blob": "a1594d382eca050563d8ff570d928b00cf4b11a9", "sha256": "bc5a14c7a4c5785f6c66e0b81e7bec0a00e56934f3815a99722db9e52eeadf15"},
+    {"id": "lint", "repository": "crossroads-hq/crossroads-ci", "commit": "842eaeaa59e578b55b0852df2116ea9840efce9a", "path": ".github/workflows/_workflow-lint.yml", "blob": "c62a33c807199369cb9d020946dd8f2e2b7e1197", "sha256": "a955280058cf5bbb76b9c912f69be21b3e67ffe43e749448469bc9e93a989517"},
+    {"id": "supply", "repository": "crossroads-hq/crossroads-ci", "commit": "842eaeaa59e578b55b0852df2116ea9840efce9a", "path": ".github/workflows/_supply-chain.yml", "blob": "57909f1d67f7641e1ba525a3d4134a27c26ca74d", "sha256": "36b8703e71a0bf2b115fad663d039fa1b83c6a56277b5983225d5be8abdbe2b7"},
+    {"id": "comparator", "repository": "crossroads-hq/crossroads-ci", "commit": "842eaeaa59e578b55b0852df2116ea9840efce9a", "path": "scripts/trusted-gate-policy.js", "blob": "7293af49123add90601e1baf30fa5bdb7eabd3f2", "sha256": "b8949b5cb1deb01764a0e32dd3b95657843fdb09369390fa8630dcd41483c21d"},
+    {"id": "checkout", "repository": "actions/checkout", "commit": "3d3c42e5aac5ba805825da76410c181273ba90b1", "path": "action.yml", "blob": "5b0524f730db83f9513c18ab31a6c086c7239076", "sha256": "d59219cb79590abdb877deaa14e3b65a00c05318bf5a6f3b989b9162b5d08c35", "release_provenance": "exact upstream action metadata; release label not independently verified"},
+    {"id": "dependency-action", "repository": "actions/dependency-review-action", "commit": "bbc44d14a204704ccc493733616cd1e93a0321ec", "path": "action.yml", "blob": "5f6cf73d694f70892899c2768fa9814a9218dd0d", "sha256": "582ebeb27ae108f3d8786b5f7b29ddebc5bee3a5446e7ef2b94a3ac984cf587b", "release_provenance": "exact upstream action metadata; release label not independently verified"}
+  ],
+  "tools": [
+    {"name": "actionlint", "version": "1.7.12", "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"},
+    {"name": "shellcheck", "version": "0.11.0", "sha256": "b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6"},
+    {"name": "zizmor", "version": "1.11.0", "sha256": "da35e666827cbb1e6ca98b18b7969657b9f186467bfebfa25e730aac527c36f8"},
+    {"name": "pyflakes", "version": "4.0.2", "sha256": "01faee1160feadfd9d58c9631a895126ba2032c2e8748e32a96ab51cbd084c6d"},
+    {"name": "gitleaks", "version": "8.30.1", "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"}
+  ],
+  "failure_semantics": "Each job runs after failed needs unless cancelled; assert every need success before work. Cancellation, skip, missing or unknown result cannot yield a successful aggregate. Unimplemented/unverified mandatory leaf prevents closure even if all job results say success."
+}
