@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_HELPER_OUTPUT_REQUIREMENTS_NO_RUNTIME_CONSUMER",
+  "version": "dyr01-s5-v1",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "implementation": "UNIMPLEMENTED",
+  "requirements_status": "SPECIFIED_NOT_ENFORCED",
+  "future_workflow_sha": null,
+  "source_boundary": {
+    "predecessor": "templates/trusted-pr-validation.helpers.json",
+    "sha256": "ad2b2a95512211c4b290726307c324942c2c47b3d01386bdb8eca2458ff3d8bc",
+    "saved_sources_reused": 10,
+    "new_upstream_files": 0,
+    "execution": false,
+    "publisher_authentication": false,
+    "installed_runtime_equality": "UNVERIFIED"
+  },
+  "source_observations": [
+    {
+      "id": "process-information-loss",
+      "refs": [
+        {
+          "source": "actionlint:process.go",
+          "start": 24,
+          "end": 68
+        }
+      ],
+      "claim": "Output versus CombinedOutput selects the parser input. Positive nonzero exits with nonempty output return output,nil, losing the exact code; negative exits and empty-output nonzero exits error. No separated stream/completion receipt is supplied to the callback."
+    },
+    {
+      "id": "shellcheck-decoder",
+      "refs": [
+        {
+          "source": "actionlint:rule_shellcheck.go",
+          "start": 10,
+          "end": 16
+        },
+        {
+          "source": "actionlint:rule_shellcheck.go",
+          "start": 204,
+          "end": 235
+        }
+      ],
+      "claim": "The decoder consumes five named fields. JSON null and [] reach len(errs)==0; fields have no semantic validation here. Reporting drops other information and adjusts the line. This does not prove complete raw-output coverage."
+    },
+    {
+      "id": "pyflakes-partial-text",
+      "refs": [
+        {
+          "source": "actionlint:rule_pyflakes.go",
+          "start": 53,
+          "end": 59
+        },
+        {
+          "source": "actionlint:rule_pyflakes.go",
+          "start": 117,
+          "end": 172
+        }
+      ],
+      "claim": "Combined stdout/stderr is searched for <stdin>:; unmatched prefixes and tails can disappear. Marked text needs LF, optionally preceded by CR. An empty callback input returns nil. Nil parser error does not prove accounted output."
+    },
+    {
+      "id": "shellcheck-status",
+      "refs": [
+        {
+          "source": "shellcheck:shellcheck.hs",
+          "start": 191,
+          "end": 206
+        }
+      ],
+      "claim": "The inspected CLI maps NoProblems=0, SomeProblems=1, RuntimeException=2, SyntaxFailure=3, SupportFailure=4. Other codes and nonnormal completion have no established clean/findings meaning in this subset."
+    },
+    {
+      "id": "pyflakes-conditional-status",
+      "refs": [
+        {
+          "source": "pyflakes:pyflakes/api.py",
+          "start": 18,
+          "end": 51
+        },
+        {
+          "source": "pyflakes:pyflakes/api.py",
+          "start": 166,
+          "end": 185
+        }
+      ],
+      "claim": "After normal checking api.main raises SystemExit(warnings > 0); check includes syntax/decoding reports in the warning count. A 0/1 normal process mapping is conditional on reaching that path and Python exit semantics, not proof of the installed console entrypoint. Other exits remain unknown."
+    },
+    {
+      "id": "parent-is-not-coverage",
+      "refs": [
+        {
+          "source": "actionlint:linter.go",
+          "start": 388,
+          "end": 398
+        },
+        {
+          "source": "actionlint:linter.go",
+          "start": 574,
+          "end": 596
+        },
+        {
+          "source": "actionlint:linter.go",
+          "start": 632,
+          "end": 672
+        },
+        {
+          "source": "actionlint:command.go",
+          "start": 153,
+          "end": 193
+        },
+        {
+          "source": "actionlint:cmd/actionlint/main.go",
+          "start": 11,
+          "end": 18
+        }
+      ],
+      "claim": "Disabled constructors, early outer errors, filters and help/version zero exits prevent parent status from establishing per-unit coverage. Checking mode returns 0/1/3 for no retained issues/issues/fatal error, invalid options 2; no parent raw diagnostic grammar is specified here."
+    }
+  ],
+  "normative_profile": {
+    "scope": "FINITE_SYNTHETIC_DECODER_INPUT_SUBSET_NOT_FULL_UPSTREAM_FORMAT",
+    "limits": {
+      "stream_bytes": 65536,
+      "diagnostics": 128,
+      "coordinate_max": 999999,
+      "normal_exit_max": 255
+    },
+    "encoding": "Exact byte arrays; strict UTF-8, no BOM/NUL or non-line control bytes. No replacement decoding. Limits are proposed model bounds, not measured upstream guarantees.",
+    "streams": "Complete stdout and stderr kept separately with original bytes and completeness metadata, even on failure. Combined/lost/truncated/unknown streams are indeterminate. Nonempty stderr is outside the clean/findings subset, including Pyflakes syntax continuations.",
+    "process": "Require enabled selection, construction, spawn, invocation, stdin write/close and wait. Preserve each stage, phase error, completion kind, exact normal exit or signal. Signal/timeout/cancel/unknown/pending never become no findings. These synthetic fields are requirements, not an actual provider receipt or scheduler fence.",
+    "accounting": "Require zero discarded bytes and diagnostics. Any unknown, malformed, incomplete, unsupported, contradictory, swallowed or unaccounted information cannot produce no findings.",
+    "shellcheck": {
+      "source": "shellcheck:shellcheck.hs",
+      "normal_exit": {
+        "0": "no_findings_only_with_empty_array",
+        "1": "findings_only_with_one_or_more_profile_records",
+        "2": "helper_failure",
+        "3": "helper_failure",
+        "4": "helper_failure"
+      },
+      "grammar": "One compact canonical JSON array, optionally followed by one LF. Each record has exactly line,column,level,code,message (any key order); line/column 1..999999, positive safe integer code, level error/warning/info/style, nonempty message. Re-encoding must reproduce JSON bytes; duplicates, pretty whitespace, escapes that change on re-encoding and extra fields are unsupported. null is unsupported, never empty-array equivalence. This is a synthetic decoder-input subset; the real JSON emitter and additional fields are uninspected."
+    },
+    "pyflakes": {
+      "source": "pyflakes:pyflakes/api.py",
+      "normal_exit": {
+        "0": "no_findings_only_with_empty_stdout",
+        "1": "findings_only_with_one_or_more_profile_lines"
+      },
+      "mapping_status": "CONDITIONAL_API_MAIN_PATH_NOT_CONSOLE_ENTRYPOINT_PROOF",
+      "grammar": "Empty stdout, or 1..128 complete <stdin>:ROW:COL: MESSAGE lines, each LF or CRLF terminated. Coordinates 1..999999, nonempty message; no prefix, suffix, continuation, blank or unmatched line. Only stdout diagnostics are in this subset. Syntax multiline/stderr reports, other entrypoints and exit meanings remain unsupported/unknown."
+    },
+    "outcomes": [
+      "no_findings",
+      "findings",
+      "helper_failure",
+      "indeterminate"
+    ],
+    "parse_status": [
+      "complete",
+      "malformed",
+      "unsupported",
+      "incomplete",
+      "not_attempted"
+    ],
+    "decision_order": [
+      "Validate explicit shapes, loss counters, stages, raw stream completeness/encoding and terminal metadata. Missing or contradictory evidence is indeterminate.",
+      "Explicit construction/spawn/invocation/pipe/wait failure with phase error and consistent later not_started stages is helper_failure; output retained, parser not attempted.",
+      "Nonnormal or unknown terminal state is indeterminate, with exact signal/exit fields retained.",
+      "Parse the finite stdout grammar; preserve parse status independently. ShellCheck normal exits 2/3/4 are helper_failure even if output is unsupported.",
+      "Unsupported exit, stderr, parse failure or exit/diagnostic contradiction is indeterminate. Otherwise 0+no diagnostics is no_findings; 1+diagnostics is findings."
+    ],
+    "authority": "No outcome authenticates execution. The envelope model permits only no_findings or trusted NOT_APPLICABLE for every expected unit, all descendants and four successful groups, and still yields only consistent_unaccepted / POLICY_MATCH_NOT_AUTHENTICATED."
+  },
+  "coverage": {
+    "unit": "SOURCE_BOUND_WORKFLOW_JOB_STEP_HELPER_PAIR",
+    "actual_expected_inventory": "NOT_DERIVED_NO_RUNTIME_ADAPTER",
+    "applicable": "INVOCATION_AND_TERMINAL_COMPLETION_REQUIRED",
+    "not_applicable": "TRUSTED_SOURCE_BOUND_REASON_REQUIRED",
+    "unknown": "REJECT",
+    "direct_groups": [
+      "changes",
+      "workflow-lint",
+      "scripts",
+      "supply-chain"
+    ],
+    "direct_success_only": true,
+    "allow_skipped": [],
+    "positive_state": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "candidate_output_authority": false
+  },
+  "identity": {
+    "envelope": [
+      "source.repository_id",
+      "source.path",
+      "source.sha",
+      "target_repository_id",
+      "event",
+      "run.id",
+      "run.attempt",
+      "graph_version"
+    ],
+    "pull_request": [
+      "pull_request_number",
+      "head_sha",
+      "base_sha",
+      "base_ref",
+      "event_sha",
+      "checkout_sha",
+      "ref"
+    ],
+    "merge_group": [
+      "group_sha",
+      "base_sha",
+      "base_ref",
+      "checkout_sha",
+      "ref"
+    ],
+    "checkout_binding": "PR checkout_sha=event_sha; merge_group checkout_sha=group_sha; never head_sha substitution"
+  },
+  "unresolved_s2_leaves": [
+    "native-context",
+    "candidate-checkout",
+    "lint-tools",
+    "actionlint",
+    "zizmor",
+    "script-checks",
+    "dependency-diff",
+    "gitleaks",
+    "native-evaluator",
+    "action-bundles",
+    "tool-assets",
+    "fixed-config",
+    "suite-expansion",
+    "host-toolchain",
+    "scan-semantics"
+  ],
+  "remaining_proof": [
+    "immutable harness/config/helper implementations and sealing",
+    "tool asset/build/installed/host bytes and source-to-binary equality",
+    "external runtime and deferred descendants",
+    "complete workflow identity and all-ref expected coverage",
+    "native context/authentication and actual selected/evaluated bytes",
+    "isolation/freshness/bypass/merge blocking",
+    "candidate semantic correctness and owner acceptance"
+  ]
+}
