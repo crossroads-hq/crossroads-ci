@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_SERIALIZATION_DEPENDENCY_REQUIREMENTS_NO_RUNTIME_CONSUMER",
+  "story": "DYR01-S8",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "implementation": "UNIMPLEMENTED",
+  "requirements_status": "SPECIFIED_NOT_ENFORCED",
+  "future_workflow_sha": null,
+  "predecessors": [
+    {
+      "path": "docs/trusted-workflow-shellcheck-emitter.md",
+      "sha256": "c04dd15bcfda2d87094ea8c7b25746233e42416c92e3ceae3ca394ba01eef798"
+    },
+    {
+      "path": "scripts/trusted-workflow-shellcheck-emitter.test.js",
+      "sha256": "bafd5286740d2d196296f5bfee5c03f948733d7db0a844a786c8d20a4442d4be"
+    },
+    {
+      "path": "templates/trusted-pr-validation.shellcheck-emitter.json",
+      "sha256": "96fe99e3f566cf3a794df7f2105800b730450829a20a135b5eb993a32d8c921a"
+    }
+  ],
+  "source_boundary": {
+    "shellcheck_commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+    "additional_metadata_cap": 8,
+    "additional_metadata_inspected": 8,
+    "primary_resolution_cap": 4,
+    "primary_resolution_inspected": 1,
+    "collected_at": "2026-12-08T23:47:30.043620+00:00",
+    "sources": [
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "ShellCheck.cabal",
+        "blob": "6e21526d72c66f552195e7794f13ffc2dcc1f3dd",
+        "sha256": "2f5210cf9b14b9ec487e683a418f188400ff5a703b9fbc6385244fc81dacf92e",
+        "bytes": 3962,
+        "lines": 146,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/ShellCheck.cabal"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "stack.yaml",
+        "blob": "4cf5c74c6b69e5fdbb1c64a6b1cdc8ceb37c4747",
+        "sha256": "eadae35c91bea32ea1cbd38c6d10f287110988b066c14a4ccb01e9843fd13f40",
+        "bytes": 1133,
+        "lines": 35,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/stack.yaml"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": ".github/workflows/build.yml",
+        "blob": "cf5d334c83d60d700eb13973234d5e1450796c32",
+        "sha256": "957fe555939df882f6fa7a0870483802ce728af10bde08e27a581c6650c39dd5",
+        "bytes": 4199,
+        "lines": 159,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/.github/workflows/build.yml"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "builders/linux.x86_64/Dockerfile",
+        "blob": "33aea13c67fe3a5b3b1ed5cde7240c9092274fc3",
+        "sha256": "9c8b084d42833f7b8b9af241d480bf3dba3fd971bac00c075584ee24711cefa5",
+        "bytes": 993,
+        "lines": 30,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/builders/linux.x86_64/Dockerfile"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "builders/linux.x86_64/build",
+        "blob": "099f127c94b3a2d2b3e62d8675004d91078e9853",
+        "sha256": "dc8a5cdb419aeed2c67e4fcd75f943b235fe8ce4bfdb7f20bb029d26631b7c29",
+        "bytes": 400,
+        "lines": 15,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/builders/linux.x86_64/build"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": ".prepare_deploy",
+        "blob": "9f39912fe461de258478dc2e9d9350138ea7798d",
+        "sha256": "d3febaec2492d25e4f3549e28bdb8e9782bf67b02107519145a63a598cd45dbc",
+        "bytes": 973,
+        "lines": 54,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/.prepare_deploy"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": ".github_deploy",
+        "blob": "82c8ec52b1a77280a0a0bdcd192b14a475ee609a",
+        "sha256": "dd1c8d8b15717627ab0d5c78f0f223435ef87f3e3e4f0e5808cbfef9434b84f9",
+        "bytes": 558,
+        "lines": 28,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/.github_deploy"
+      },
+      {
+        "repository": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "builders/README.md",
+        "blob": "31e8607b3b1479629c80cce74360ed8976c8e9b9",
+        "sha256": "2ea11d6e69ccef50acb95c171799b408c82c0b4fbb760d5b147a34099412599e",
+        "bytes": 766,
+        "lines": 17,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/builders/README.md"
+      },
+      {
+        "repository": "commercialhaskell/stackage-snapshots",
+        "commit": "eba969f3f797b4518ee0820398a0ea5a4b58c040",
+        "path": "lts/18/15.yaml",
+        "blob": "4ce5afb362d43a9e6c35ec9626be4fe0dade25c1",
+        "sha256": "2c9cb11d7aa0656bf28672dcb2414ab21e3ba9ea83ca170c216b2c2fc7e55856",
+        "bytes": 586286,
+        "lines": 11013,
+        "url": "https://github.com/commercialhaskell/stackage-snapshots/blob/eba969f3f797b4518ee0820398a0ea5a4b58c040/lts/18/15.yaml"
+      }
+    ],
+    "limits": [
+      "No binary/archive/package download, extraction, installation, build or upstream execution",
+      "No full repository/all-ref/transitive audit; eight named additional files and one snapshot only",
+      "No inspected lock/resolved build material inventory links this ShellCheck commit and libraries to a release asset",
+      "Snapshot hash identities are record claims; package/source bytes not retrieved or authenticated",
+      "No exact source bridge to Aeson/base/bytestring implementation; library and wire proof stopped",
+      "No lock in these inspected paths is not proof no lock exists elsewhere"
+    ]
+  },
+  "observed": {
+    "declaration": {
+      "aeson": ">= 1.4.0 && < 2.3",
+      "base": ">= 4.8.0.0 && < 5",
+      "bytestring": ">= 0.10.6 && < 0.13",
+      "conditional": "semigroups if impl(ghc < 8.0)",
+      "compiler": "No exact compiler declared; comments name bound baselines GHC 7.10.3 and 9.12.1; Haskell98 is a language label."
+    },
+    "snapshot": {
+      "name": "lts-18.15",
+      "compiler": "ghc-8.10.7",
+      "publish_time": "2021-11-03T08:52:49.08142115Z",
+      "aeson": "1.5.6.0",
+      "aeson_hackage_cabal_sha256": "72c170b9fa0a4d1eaf47098902c621d0d95331cda1ebc4d86582bd557756b3ff",
+      "aeson_hackage_cabal_bytes": 6791,
+      "aeson_pantry_tree_sha256": "dc71dc020cfa2fccccf08587a4dae43dbe09884978a243ea727ff2288529b78f",
+      "aeson_pantry_tree_bytes": 37981,
+      "base": "UNKNOWN: compiler label is not package inventory",
+      "bytestring": "UNKNOWN: no exact package entry found in this one saved snapshot",
+      "scope": "A named snapshot record, not ShellCheck build selection, exact readable library source or release identity"
+    },
+    "inference": "stack.yaml names the inspected snapshot; this does not prove any build used it",
+    "assumptions": [],
+    "build_recipe": "The inspected workflow calls builders/run_builder; that helper and actual builder image were not inspected. Saved linux.x86_64 Dockerfile uses alpine:3.22 and unversioned apk packages; its build text calls cabal update/build. This is recipe text, not selected build evidence.",
+    "release_recipe": "Packaging text computes sha512sum sidecars; upload text selects archives and uses --clobber. Neither is a saved execution, library inventory, attestation or source-to-asset proof. No release assets were downloaded.",
+    "result": "DECLARATION_AND_NAMED_SNAPSHOT_ONLY; exact readable library source, actual build selection, installed/runtime equality and wire compatibility UNKNOWN"
+  },
+  "evidence_layers": {
+    "declaration": "Exact ShellCheck commit/tree/blob/digest, component and literal constraints. Ranges and language/compiler comments are not selected versions.",
+    "resolution": "Referenced immutable record, complete externally expected material inventory, package name/version/revision/content-tree digest and compiler identity; reject ambiguous/conflicting or range-only selection. Snapshot membership alone is not actual build selection.",
+    "resolved_source": "Bind exact readable primary source bytes and relevant transitive instances/output dependencies to resolved package identities. A Hackage metadata digest or Pantry tree claim without its verified source bridge is insufficient.",
+    "build_asset": "Separately link actual source/compiler/library/material inventory and selected flags/configuration/build invocation to immutable asset digest; recipe, image/OS/compiler labels and matching version strings are insufficient.",
+    "runtime": "Installed/host/evaluated bytes, actual invocation/completion, native authenticity and operational acceptance remain separate, unestablished layers."
+  },
+  "compatibility_requirements": {
+    "wire_status": "UNKNOWN",
+    "supported_wire_claims": [],
+    "required_source_questions": [
+      "Aeson encode dispatch through list and PositionedComment toEncoding versus toJSON; inherited/default paths for Fix and Replacement",
+      "Resolved list, Maybe, String, Integer and Int instances and object/pairs implementation including relevant transitive types",
+      "Member order, whitespace, escaping, numeric spelling/precision, Unicode and null/omission behavior at each nested level",
+      "Exact bytestring Lazy.Char8 output implementation and relevant base/compiler/handle behavior: termination, encoding, flush, errors and platform effects",
+      "Source-to-build-to-asset and actual invocation/stream/exit/completion linkage before any wire compatibility claim"
+    ],
+    "stop": "No exact readable library-source bridge or actual build/material link was established. Do not substitute an arbitrary allowed release or conditional example. Unknown is a completed bounded research outcome, never readiness."
+  },
+  "finite_model": {
+    "location": "scripts/trusted-workflow-serialization-dependencies.test.js only; no exports or runtime API",
+    "input": "Already constructed literal synthetic records, not a raw metadata parser, resolver or authenticated document. Duplicated raw metadata members must be rejected before materialization by any future separately reviewed collector.",
+    "layers": [
+      "declaration_only",
+      "resolved_source",
+      "linked_build_asset"
+    ],
+    "validation": "Closed typed shapes, bounded three-package fixture inventory, exact immutable external expected context and identities. Missing, malformed, incomplete, ambiguous/conflicting or mismatched evidence is indeterminate. No semver/range solver.",
+    "representation": "Hand-written full nine-field/fix/duplicate/Unicode JSON strings are hashed as synthetic representations; digest, decoded-value and occurrence expectations are distinct. Hash equality is not emitted-byte compatibility.",
+    "positive_state": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "forgery": "A fabricated self-consistent context and full evidence can match; it remains unauthenticated. No provider receipt, invocation acknowledgment or scheduler fence.",
+    "wire_status": "UNKNOWN in all outcomes; nonempty wire claims reject"
+  },
+  "coverage": {
+    "unit": "SOURCE_BOUND_WORKFLOW_JOB_STEP_HELPER_PAIR",
+    "actual_expected_inventory": "NOT_DERIVED_NO_RUNTIME_ADAPTER",
+    "applicable": "INVOCATION_AND_TERMINAL_COMPLETION_REQUIRED",
+    "not_applicable": "TRUSTED_SOURCE_BOUND_REASON_REQUIRED",
+    "unknown": "REJECT",
+    "direct_groups": [
+      "changes",
+      "workflow-lint",
+      "scripts",
+      "supply-chain"
+    ],
+    "direct_success_only": true,
+    "allow_skipped": [],
+    "positive_state": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "candidate_output_authority": false
+  },
+  "identity": {
+    "envelope": [
+      "source.repository_id",
+      "source.path",
+      "source.sha",
+      "target_repository_id",
+      "event",
+      "run.id",
+      "run.attempt",
+      "graph_version"
+    ],
+    "pull_request": [
+      "pull_request_number",
+      "head_sha",
+      "base_sha",
+      "base_ref",
+      "event_sha",
+      "checkout_sha",
+      "ref"
+    ],
+    "merge_group": [
+      "group_sha",
+      "base_sha",
+      "base_ref",
+      "checkout_sha",
+      "ref"
+    ],
+    "checkout_binding": "PR checkout_sha=event_sha; merge_group checkout_sha=group_sha; never head_sha substitution"
+  },
+  "unresolved_s2_leaves": [
+    "native-context",
+    "candidate-checkout",
+    "lint-tools",
+    "actionlint",
+    "zizmor",
+    "script-checks",
+    "dependency-diff",
+    "gitleaks",
+    "native-evaluator",
+    "action-bundles",
+    "tool-assets",
+    "fixed-config",
+    "suite-expansion",
+    "host-toolchain",
+    "scan-semantics"
+  ],
+  "retained": {
+    "s7": "Entire nine-field diagnostic/seven-field replacement/fix and serialized multiplicity profile remains unchanged, including normative versus observed distinctions.",
+    "s5": "Five-field canonical synthetic subset and separate stdout/stderr, exit/stage/loss/completion obligations and no_findings/findings/helper_failure/indeterminate remain unchanged.",
+    "s4_s6": "Expected helper/workflow/all-ref coverage plus source-bound original occurrence/error/extraction/filter/forward/parent/descendant accounting; exemption and deduplication policies stay empty.",
+    "scope": "Exactly three new inert files; no existing source or operational surface changes. Zero runtime consumers exist and none is added."
+  },
+  "remaining_proof": [
+    "immutable harness/config/helper implementations and sealing",
+    "tool asset/build/installed/host bytes and source-to-binary equality",
+    "external runtime and deferred descendants",
+    "complete workflow identity and all-ref expected coverage",
+    "native context/authentication and actual selected/evaluated bytes",
+    "isolation/freshness/bypass/merge blocking",
+    "candidate semantic correctness and owner acceptance",
+    "Aeson/base/GHC serialization and actual selected format/environment/tool version",
+    "release-binary equality and executed emitter output compatibility",
+    "un-emitted file/origin data and complete occurrence provenance cannot be recovered from this JSON alone",
+    "Exact library source bridge, complete resolved material inventory and actual source/compiler/library/build/asset linkage",
+    "Primitive/nested encoding and output-layer semantics and actual emitted-byte compatibility"
+  ]
+}
