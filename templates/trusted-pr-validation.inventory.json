@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_PERMITTED_INVENTORY_NO_EXECUTOR",
+  "version": "dyr01-s3-v1",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "s2": [
+    {
+      "commit": "c991ae3528fd5915b227634c1fca82f39ccf011a",
+      "path": "templates/trusted-pr-validation.template.json",
+      "blob": "131bdfcc9778fb7a9eb95b267b236626ca22f86c",
+      "sha256": "612a36399b27930085cfb654c64e1218cde48257363e0b830bf6793f884e95c9",
+      "bytes": 4284
+    },
+    {
+      "commit": "c991ae3528fd5915b227634c1fca82f39ccf011a",
+      "path": "templates/trusted-pr-validation.graph.json",
+      "blob": "8c7bced71ee5640ec08ee83de309c8f32eefc4a6",
+      "sha256": "7fc66eddad49773362f1563509a838dd34ecf98c74d78a73c0d94698779f8a82",
+      "bytes": 10713
+    }
+  ],
+  "future_workflow_sha": null,
+  "bounds": {
+    "action_commits": 2,
+    "unique_declared_entrypoint_blobs": 2,
+    "entrypoint_roles": 3,
+    "tools": 5,
+    "configuration_source_files": 7,
+    "recursive_crawl": false,
+    "third_party_source_in_repository": false
+  },
+  "actions": [
+    {
+      "id": "checkout",
+      "repository": "actions/checkout",
+      "commit": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "commit_sha256": "78a8958f0860fafb0e06cc514eb307eb0f00207f52ea1cb8d699206d30a90c05",
+      "root_tree": "150e70ecad5ebf06a559a01ea3a56d9a3236d2b1",
+      "dist_tree": "8254fdcb2607245529e80705d59fa93407c07c00",
+      "metadata": {
+        "path": "action.yml",
+        "blob": "5b0524f730db83f9513c18ab31a6c086c7239076",
+        "sha256": "d59219cb79590abdb877deaa14e3b65a00c05318bf5a6f3b989b9162b5d08c35",
+        "bytes": 5144
+      },
+      "entrypoints": [
+        {
+          "role": "main",
+          "path": "dist/index.js",
+          "blob": "06ae5d221b3dc83259d396ec60027972181e51b9",
+          "sha256": "b604bf1c08a471aedf51ddddbd3e8d03041683db270692d66cd1b4b097457818",
+          "bytes": 1452503
+        },
+        {
+          "role": "post",
+          "path": "dist/index.js",
+          "blob": "06ae5d221b3dc83259d396ec60027972181e51b9",
+          "sha256": "b604bf1c08a471aedf51ddddbd3e8d03041683db270692d66cd1b4b097457818",
+          "bytes": 1452503
+        }
+      ],
+      "runtime": "node24",
+      "binding": "RECOMPUTED_COMMIT_TREE_BLOB_BYTES",
+      "behavior": "UNVERIFIED",
+      "external_runtime": "UNVERIFIED",
+      "commit_url": "https://api.github.com/repos/actions/checkout/git/commits/3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "root_tree_url": "https://api.github.com/repos/actions/checkout/git/trees/150e70ecad5ebf06a559a01ea3a56d9a3236d2b1",
+      "dist_tree_url": "https://api.github.com/repos/actions/checkout/git/trees/8254fdcb2607245529e80705d59fa93407c07c00",
+      "metadata_url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml",
+      "entrypoint_url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/dist/index.js"
+    },
+    {
+      "id": "dependency",
+      "repository": "actions/dependency-review-action",
+      "commit": "bbc44d14a204704ccc493733616cd1e93a0321ec",
+      "commit_sha256": "d7d8a586d44312fae6fb7360c9c9bee52469e641e417040095bc83418e1a6589",
+      "root_tree": "d59f822739d03a85abef3a3e8d9545a723fa8951",
+      "dist_tree": "bd130f1b1b9e7c3f9bb6d0c8b65578bec8b10b94",
+      "metadata": {
+        "path": "action.yml",
+        "blob": "5f6cf73d694f70892899c2768fa9814a9218dd0d",
+        "sha256": "582ebeb27ae108f3d8786b5f7b29ddebc5bee3a5446e7ef2b94a3ac984cf587b",
+        "bytes": 4683
+      },
+      "entrypoints": [
+        {
+          "role": "main",
+          "path": "dist/index.js",
+          "blob": "397063bb3715ee3708280c4e0092aaecfb383a4f",
+          "sha256": "5faa56e8caab9284555d0e0ab616d04f45ad8545921e42df294af5e380d2b29e",
+          "bytes": 5784665
+        }
+      ],
+      "runtime": "node24",
+      "binding": "RECOMPUTED_COMMIT_TREE_BLOB_BYTES",
+      "behavior": "UNVERIFIED",
+      "external_runtime": "UNVERIFIED",
+      "commit_url": "https://api.github.com/repos/actions/dependency-review-action/git/commits/bbc44d14a204704ccc493733616cd1e93a0321ec",
+      "root_tree_url": "https://api.github.com/repos/actions/dependency-review-action/git/trees/d59f822739d03a85abef3a3e8d9545a723fa8951",
+      "dist_tree_url": "https://api.github.com/repos/actions/dependency-review-action/git/trees/bd130f1b1b9e7c3f9bb6d0c8b65578bec8b10b94",
+      "metadata_url": "https://raw.githubusercontent.com/actions/dependency-review-action/bbc44d14a204704ccc493733616cd1e93a0321ec/action.yml",
+      "entrypoint_url": "https://raw.githubusercontent.com/actions/dependency-review-action/bbc44d14a204704ccc493733616cd1e93a0321ec/dist/index.js"
+    }
+  ],
+  "tools": [
+    {
+      "name": "actionlint",
+      "version": "1.7.12",
+      "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+      "asset": "actionlint_1.7.12_linux_amd64.tar.gz",
+      "asset_url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz",
+      "declared_digest_origin": "S2_GRAPH_AND_REFERENCE_CI",
+      "published_sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+      "published_evidence_url": "https://api.github.com/repos/rhysd/actionlint/releases/tags/v1.7.12",
+      "published_evidence_sha256": "9c1c2f9d578afc6ce975c2158e402118f0e6f9fe2fff83a9231f56d3ca1e3f16",
+      "digest_evidence": "UPSTREAM_METADATA_MATCHES_DECLARATION",
+      "asset_bytes": "NOT_COLLECTED",
+      "installed_bytes": "UNVERIFIED",
+      "release_source_binary_equality": "UNVERIFIED"
+    },
+    {
+      "name": "shellcheck",
+      "version": "0.11.0",
+      "sha256": "b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6",
+      "asset": "shellcheck-v0.11.0.linux.x86_64.tar.gz",
+      "asset_url": "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz",
+      "declared_digest_origin": "S2_GRAPH_AND_REFERENCE_CI",
+      "published_sha256": "b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6",
+      "published_evidence_url": "https://api.github.com/repos/koalaman/shellcheck/releases/tags/v0.11.0",
+      "published_evidence_sha256": "504521abb990c451d64d307ea28d1e76caedc7779e455ee6b39c1755670a7cfc",
+      "digest_evidence": "UPSTREAM_METADATA_MATCHES_DECLARATION",
+      "asset_bytes": "NOT_COLLECTED",
+      "installed_bytes": "UNVERIFIED",
+      "release_source_binary_equality": "UNVERIFIED"
+    },
+    {
+      "name": "zizmor",
+      "version": "1.11.0",
+      "sha256": "da35e666827cbb1e6ca98b18b7969657b9f186467bfebfa25e730aac527c36f8",
+      "asset": "zizmor-x86_64-unknown-linux-gnu.tar.gz",
+      "asset_url": "https://github.com/zizmorcore/zizmor/releases/download/v1.11.0/zizmor-x86_64-unknown-linux-gnu.tar.gz",
+      "declared_digest_origin": "S2_GRAPH_AND_REFERENCE_CI",
+      "published_sha256": "da35e666827cbb1e6ca98b18b7969657b9f186467bfebfa25e730aac527c36f8",
+      "published_evidence_url": "https://api.github.com/repos/zizmorcore/zizmor/releases/tags/v1.11.0",
+      "published_evidence_sha256": "27b72864d2e943e413e6f1a9a3be9a0ed31d034e029b6a86d61f7aff8585f7f4",
+      "digest_evidence": "UPSTREAM_METADATA_MATCHES_DECLARATION",
+      "asset_bytes": "NOT_COLLECTED",
+      "installed_bytes": "UNVERIFIED",
+      "release_source_binary_equality": "UNVERIFIED"
+    },
+    {
+      "name": "pyflakes",
+      "version": "4.0.2",
+      "sha256": "01faee1160feadfd9d58c9631a895126ba2032c2e8748e32a96ab51cbd084c6d",
+      "asset": "pyflakes-4.0.2-py2.py3-none-any.whl",
+      "asset_url": "https://files.pythonhosted.org/packages/b6/a8/7df0a3b4f8166c2fb7fe0195f88a0a643cfb7cd1b0430c19f74bd01771f5/pyflakes-4.0.2-py2.py3-none-any.whl",
+      "declared_digest_origin": "S2_GRAPH_AND_REFERENCE_CI",
+      "published_sha256": "01faee1160feadfd9d58c9631a895126ba2032c2e8748e32a96ab51cbd084c6d",
+      "published_evidence_url": "https://pypi.org/pypi/pyflakes/4.0.2/json",
+      "published_evidence_sha256": "72148156ccad9239bcdd6534310f107cc6a2e2510c45c2d41b1e6cf436e1da7d",
+      "digest_evidence": "UPSTREAM_METADATA_MATCHES_DECLARATION",
+      "asset_bytes": "NOT_COLLECTED",
+      "installed_bytes": "UNVERIFIED",
+      "release_source_binary_equality": "UNVERIFIED"
+    },
+    {
+      "name": "gitleaks",
+      "version": "8.30.1",
+      "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+      "asset": "gitleaks_8.30.1_linux_x64.tar.gz",
+      "asset_url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+      "declared_digest_origin": "S2_GRAPH_AND_REFERENCE_CI",
+      "published_sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+      "published_evidence_url": "https://api.github.com/repos/gitleaks/gitleaks/releases/tags/v8.30.1",
+      "published_evidence_sha256": "aad7daaf07f0ba0e3f97ec95e157167759a399cb46a6a56b2e24a1d9bd79fef1",
+      "digest_evidence": "UPSTREAM_METADATA_MATCHES_DECLARATION",
+      "asset_bytes": "NOT_COLLECTED",
+      "installed_bytes": "UNVERIFIED",
+      "release_source_binary_equality": "UNVERIFIED"
+    }
+  ],
+  "configuration_sources": [
+    {
+      "id": "actionlint-cli",
+      "repository": "rhysd/actionlint",
+      "commit": "914e7df21a07ef503a81201c76d2b11c789d3fca",
+      "path": "command.go",
+      "blob": "b68784e09010f9772e810b9c5b5914c781a5bb77",
+      "sha256": "f3730d6d3651e79ca2b5f335a1981a76dc91b8ab8128a15e43e76a28da99033b",
+      "bytes": 6146,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/command.go"
+    },
+    {
+      "id": "actionlint-linter",
+      "repository": "rhysd/actionlint",
+      "commit": "914e7df21a07ef503a81201c76d2b11c789d3fca",
+      "path": "linter.go",
+      "blob": "1eaa480bc33729cdc2b4c1bbe43179ce3657c734",
+      "sha256": "476e020ae0b04a230d91d83e4b60af4ffc6734427fdf3ec97bd437cfc2bbd453",
+      "bytes": 18997,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/linter.go"
+    },
+    {
+      "id": "actionlint-config",
+      "repository": "rhysd/actionlint",
+      "commit": "914e7df21a07ef503a81201c76d2b11c789d3fca",
+      "path": "config.go",
+      "blob": "354a4195e437038bc695a9df7a579c50163788ee",
+      "sha256": "9f4e859a236b6abd41e0616184212061a3f2aa96907fc43b52c3d1025ef23af2",
+      "bytes": 5387,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/config.go"
+    },
+    {
+      "id": "shellcheck-cli",
+      "repository": "koalaman/shellcheck",
+      "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+      "path": "shellcheck.hs",
+      "blob": "def365465494d83586aedbcce95775291b5108db",
+      "sha256": "9a421af6b3913379c2d93f1b02a349fade451a8c36917d140e5d9085270e9b5b",
+      "bytes": 21925,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/koalaman/shellcheck/aac0823e6b58f8a499e856e93738082691cbf212/shellcheck.hs"
+    },
+    {
+      "id": "zizmor-cli",
+      "repository": "zizmorcore/zizmor",
+      "commit": "1cc8f934e6fad1414fbfc420bd02b0c325d9daab",
+      "path": "crates/zizmor/src/main.rs",
+      "blob": "0e88ef2ebd617983ec9a1ae13df35c163a628c2a",
+      "sha256": "df233713a5479950bec7d35b808f08e0d950e7635bd2f0fac7454d348e21802f",
+      "bytes": 23611,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/zizmorcore/zizmor/1cc8f934e6fad1414fbfc420bd02b0c325d9daab/crates/zizmor/src/main.rs"
+    },
+    {
+      "id": "zizmor-config",
+      "repository": "zizmorcore/zizmor",
+      "commit": "1cc8f934e6fad1414fbfc420bd02b0c325d9daab",
+      "path": "crates/zizmor/src/config.rs",
+      "blob": "df2632df3536f13b4149f82d4d35d6d7874038d6",
+      "sha256": "7232f2a292b6433505d23837b387e0a941cf33448575694b3aada465d1ea1e19",
+      "bytes": 7692,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/zizmorcore/zizmor/1cc8f934e6fad1414fbfc420bd02b0c325d9daab/crates/zizmor/src/config.rs"
+    },
+    {
+      "id": "pyflakes-cli",
+      "repository": "PyCQA/pyflakes",
+      "commit": "4756a379502d8692cc5023f1b19aa92d190bfb3d",
+      "path": "pyflakes/api.py",
+      "blob": "7fb40933ac1c65bbf426502800c509e6f01bb2fb",
+      "sha256": "ea793a15f2980b9f6ab38352d5ce363dcf03a202c55565ee385d10facd610da2",
+      "bytes": 5590,
+      "binding": "EXACT_REF_SOURCE_BYTES_NOT_RELEASE_BINARY_EQUALITY",
+      "url": "https://raw.githubusercontent.com/PyCQA/pyflakes/4756a379502d8692cc5023f1b19aa92d190bfb3d/pyflakes/api.py"
+    }
+  ],
+  "unresolved_s2_leaves": [
+    "native-context",
+    "candidate-checkout",
+    "lint-tools",
+    "actionlint",
+    "zizmor",
+    "script-checks",
+    "dependency-diff",
+    "gitleaks",
+    "native-evaluator",
+    "action-bundles",
+    "tool-assets",
+    "fixed-config",
+    "suite-expansion",
+    "host-toolchain",
+    "scan-semantics"
+  ],
+  "deferred": [
+    "suite-expansion",
+    "scan-semantics",
+    "host-toolchain"
+  ],
+  "limits": [
+    "Byte identity is not behavioral review, publisher authentication or executable closure.",
+    "Metadata digests are not asset-byte verification.",
+    "No declared action/tool/candidate was executed.",
+    "Post entrypoint bytes are inventoried; post behavior and external dependencies are unverified."
+  ]
+}

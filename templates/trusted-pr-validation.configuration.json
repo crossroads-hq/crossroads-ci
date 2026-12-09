@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_GOVERNED_CONFIGURATION_SPEC_NO_HARNESS",
+  "version": "dyr01-s3-v1",
+  "inventory_path": "templates/trusted-pr-validation.inventory.json",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "implementation": "UNIMPLEMENTED",
+  "future_workflow_sha": null,
+  "authority": {
+    "expected": "external_governed_repository_path_full_sha",
+    "candidate": "UNTRUSTED_DATA_OR_INTENTIONALLY_UNTRUSTED_CODE",
+    "positive_model": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "candidate_output_authority": false,
+    "native_context": "UNIMPLEMENTED",
+    "native_authenticator": "UNIMPLEMENTED"
+  },
+  "origins": {
+    "command_harness": "MISSING_IMMUTABLE_IMPLEMENTATION",
+    "helpers": "DEFERRED_NOT_INSPECTED",
+    "configuration": "THIS_INERT_SPEC_EXTERNALLY_BOUND_BY_REVIEWED_COMMIT",
+    "tool_assets": "DECLARED_DIGEST_AND_UPSTREAM_METADATA_ONLY"
+  },
+  "requirements": {
+    "status": "SPECIFIED_NOT_ENFORCED",
+    "paths": "Absolute governed executable/config/helper paths outside candidate-writable tree; verify every parent and symlink target; fail on replacement or absence.",
+    "environment": "Construct explicit allowlist outside candidate influence; seal PATH, HOME, XDG, Python import/startup, Git and tool-specific environment; no ambient token or credential fallback.",
+    "configuration": "No candidate config, ignore, plugin, hook or executable lookup may select trusted policy. Per-tool coverage below is partial.",
+    "hooks_plugins": "No candidate hooks/plugins/startup imports in trusted zone. No complete cross-tool disabling mechanism is established.",
+    "candidate_data": "Explicit finite argument vector and paths from trusted context; no shell interpolation/glob expansion; reject option injection, traversal and symlink escape. Candidate tests remain intentionally untrusted.",
+    "trusted_zone": "Never load candidate code/actions/hooks/caches/artifacts/workspace; diagnostics cannot be authority.",
+    "failure": "Missing/unknown helper, configuration, descendant or proof blocks closure; never treat it as absent or successful."
+  },
+  "tool_configuration": [
+    {
+      "tool": "actionlint",
+      "applicability": "workflow-lint",
+      "status": "PARTIAL_SOURCE_SPEC_RUNTIME_UNVERIFIED",
+      "sources": [
+        "actionlint-cli:137-142",
+        "actionlint-linter:143-150",
+        "actionlint-linter:534-540",
+        "actionlint-linter:574-592",
+        "actionlint-config:118-132"
+      ],
+      "settings": {
+        "-config-file": "absolute governed config required",
+        "-shellcheck": "absolute governed helper required; empty forbidden",
+        "-pyflakes": "absolute governed helper required; empty forbidden"
+      },
+      "missing": [
+        "Actual immutable config/helpers and sealed lookup are absent.",
+        "Helper construction errors can disable checks; future fail-closed coverage check is unimplemented.",
+        "Project/local-action/reusable-workflow discovery remains unverified; no helper expansion here."
+      ]
+    },
+    {
+      "tool": "shellcheck",
+      "applicability": "direct script data and actionlint helper",
+      "status": "PARTIAL_SOURCE_SPEC_RUNTIME_UNVERIFIED",
+      "sources": [
+        "shellcheck-cli:112-117",
+        "shellcheck-cli:184-203",
+        "shellcheck-cli:472-498"
+      ],
+      "settings": {
+        "--norc": "direct invocation proposed to disable rc discovery",
+        "SHELLCHECK_OPTS": "must be absent in constructed environment"
+      },
+      "missing": [
+        "Actionlint helper argument propagation not inspected; --norc is not claimed to cover it.",
+        "Source directives, ignore semantics, external reads and deferred script scope remain unverified.",
+        "No actual environment/path seal exists."
+      ]
+    },
+    {
+      "tool": "zizmor",
+      "applicability": "workflow-lint",
+      "status": "PARTIAL_SOURCE_SPEC_RUNTIME_UNVERIFIED",
+      "sources": [
+        "zizmor-cli:65-86",
+        "zizmor-cli:103-114",
+        "zizmor-cli:599-605",
+        "zizmor-config:84-111"
+      ],
+      "settings": {
+        "--no-config": "proposed; source returns default config without discovery",
+        "--offline": "not selected; disables online audit coverage"
+      },
+      "missing": [
+        "Network/token policy preserving required coverage is unresolved; no credential fallback accepted.",
+        "Inline ignores, collection/discovery and plugin closure are not established.",
+        "No actual environment/path seal exists."
+      ]
+    },
+    {
+      "tool": "pyflakes",
+      "applicability": "actionlint Python helper",
+      "status": "PARTIAL_SOURCE_SPEC_RUNTIME_UNVERIFIED",
+      "sources": [
+        "pyflakes-cli:166-185"
+      ],
+      "settings": {
+        "entrypoint": "version-specific API parses source paths/stdin; no candidate module execution is authorized"
+      },
+      "missing": [
+        "CLI source alone does not establish all import/startup/env/config/plugin behavior.",
+        "Immutable wrapper, Python runtime/import paths, helper propagation and fail-closed behavior are unimplemented."
+      ]
+    },
+    {
+      "tool": "gitleaks",
+      "applicability": "secret-scan",
+      "status": "DEFERRED",
+      "sources": [],
+      "settings": {},
+      "missing": [
+        "Scan/config/ignore/helper semantics and history coverage stay outside this story; no configuration behavior claim."
+      ]
+    }
+  ],
+  "source_candidate_identity": "Preserve S2 source/target/event/run/attempt and distinct PR head/base/event/checkout/ref versus merge-group group/base/checkout/ref; this spec authenticates none.",
+  "direct_groups": [
+    "changes",
+    "workflow-lint",
+    "scripts",
+    "supply-chain"
+  ],
+  "direct_success_only": true,
+  "allow_skipped": [],
+  "closure_obligations": [
+    "action behavior/external runtime",
+    "actual tool assets and host toolchain",
+    "immutable harness/config/helper implementations",
+    "all mandatory deferred descendants",
+    "native context/authenticator and selected/evaluated bytes",
+    "isolation/freshness/bypass/merge blocking and owner acceptance"
+  ]
+}
