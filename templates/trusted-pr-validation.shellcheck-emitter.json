@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_SHELLCHECK_EMITTER_REQUIREMENTS_NO_RUNTIME_CONSUMER",
+  "story": "DYR01-S7",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "implementation": "UNIMPLEMENTED",
+  "requirements_status": "SPECIFIED_NOT_ENFORCED",
+  "future_workflow_sha": null,
+  "predecessors": [
+    {
+      "path": "docs/trusted-workflow-diagnostics.md",
+      "sha256": "305d77f1832889f971466fdc82fc538302af0c63b7fa2eb6954a365246cec3dc"
+    },
+    {
+      "path": "scripts/trusted-workflow-diagnostics.test.js",
+      "sha256": "c82aded5f4f24a45c357d472006fef44f92bd5ca210c11de7ffd68746850385a"
+    },
+    {
+      "path": "templates/trusted-pr-validation.diagnostics.json",
+      "sha256": "98d2d4abf826a3758b4c49a4810da535bb2eadfac73bc86ed63f111fd57d5525"
+    },
+    {
+      "path": "docs/trusted-workflow-outputs.md",
+      "sha256": "15b738cf07f99c02ac0504596122b0658bf794945a47644b603de3bab8220d97"
+    },
+    {
+      "path": "scripts/trusted-workflow-outputs.test.js",
+      "sha256": "e8f17d5f533396dbf08d482efdfd86fdd4e6c767130d0a38f645f66b7b04cd7d"
+    },
+    {
+      "path": "templates/trusted-pr-validation.helpers.json",
+      "sha256": "ad2b2a95512211c4b290726307c324942c2c47b3d01386bdb8eca2458ff3d8bc"
+    },
+    {
+      "path": "templates/trusted-pr-validation.outputs.json",
+      "sha256": "91f496967419937a0bf211481708c9d369cc9aec3b28fcc8b19f6eceeae7fb9d"
+    }
+  ],
+  "source_boundary": {
+    "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+    "recorded_version": "0.11.0",
+    "shellcheck_file_cap": 8,
+    "shellcheck_files_inspected": 5,
+    "reused_cli": true,
+    "new_shellcheck_files": 4,
+    "sources": [
+      {
+        "repo": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "shellcheck.hs",
+        "saved": "upstream/shellcheck.hs",
+        "blob": "def365465494d83586aedbcce95775291b5108db",
+        "sha256": "9a421af6b3913379c2d93f1b02a349fade451a8c36917d140e5d9085270e9b5b",
+        "bytes": 21925,
+        "lines": 635,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/shellcheck.hs"
+      },
+      {
+        "repo": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "src/ShellCheck/Formatter/JSON.hs",
+        "saved": "upstream/JSON.hs",
+        "blob": "6b38532ef3d0b2eb14967ea40425bd630bf8bbd2",
+        "sha256": "fd3ec6da4e66f45832d3edc9dca62cdd5a832832effe628db93b290c5ed3e0ac",
+        "bytes": 3307,
+        "lines": 111,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/src/ShellCheck/Formatter/JSON.hs"
+      },
+      {
+        "repo": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "src/ShellCheck/Formatter/JSON1.hs",
+        "saved": "upstream/JSON1.hs",
+        "blob": "b4dbe352dc154818bcfc1863f58abea1dff18a29",
+        "sha256": "9675969ed6eb8ffd8124927741b2b2408d30a33b034314b57a7e2aa12e409152",
+        "bytes": 3869,
+        "lines": 128,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/src/ShellCheck/Formatter/JSON1.hs"
+      },
+      {
+        "repo": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "src/ShellCheck/Interface.hs",
+        "saved": "upstream/Interface.hs",
+        "blob": "16a7e3641c9f932fc2ed7d46805025ab3479452c",
+        "sha256": "400340d6df27f2f62361effd8dd99ed181fa98b1a5f481181282c16f2939958d",
+        "bytes": 9691,
+        "lines": 341,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/src/ShellCheck/Interface.hs"
+      },
+      {
+        "repo": "koalaman/shellcheck",
+        "commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+        "path": "src/ShellCheck/Formatter/Format.hs",
+        "saved": "upstream/Format.hs",
+        "blob": "53b59a4585fb2205b7e0da4e4da7fed14217ee45",
+        "sha256": "e3784845bf19fe30bac9952abd3f5889967484ed3d7c269cb6e2ba27d8bf6874",
+        "bytes": 2561,
+        "lines": 82,
+        "url": "https://github.com/koalaman/shellcheck/blob/aac0823e6b58f8a499e856e93738082691cbf212/src/ShellCheck/Formatter/Format.hs"
+      }
+    ],
+    "caller": {
+      "repository": "rhysd/actionlint",
+      "commit": "914e7df21a07ef503a81201c76d2b11c789d3fca",
+      "path": "rule_shellcheck.go",
+      "sha256": "824f0f96a1fe8bd973cbe3d1d8b8f2c10f3130b47b887c6c93533f6c9330e8c0",
+      "selected_argv_format": "json",
+      "consumed_fields": [
+        "line",
+        "column",
+        "level",
+        "code",
+        "message"
+      ]
+    },
+    "execution": false,
+    "library_serialization": "UNVERIFIED_Aeson_base_GHC_primitive_list_Maybe_instances_not_inspected"
+  },
+  "observed": {
+    "selection": "Caller includes -f json. CLI maps json and json1 to distinct formatters; environment options precede argv and getOption uses the first format flag. Actual environment/argv/version/invocation remain unverified.",
+    "json": "JSON.hs supplies a list to encode and BL.putStrLn. PositionedComment toJSON and toEncoding name file,line,endLine,column,endColumn,level,code,message,fix. No conditional omission in those definitions; wire optionality, Maybe/null and primitive/list serialization depend on uninspected Aeson.",
+    "fix": "pcFix :: Maybe Fix. Fix serializes replacements; each Replacement names precedence,insertionPoint,line,column,endLine,endColumn,replacement. InsertBefore maps beforeStart; InsertAfter maps afterEnd. No file member is emitted for replacements. End-position filename also is not emitted.",
+    "coordinates": "Interface declares Integer line/column, 1-based columns with tabs at 8; Code is Integer; precedence is Int; text is String. Format severityText maps error,warning,info,style. These types do not establish finite positive numeric limits or valid ranges.",
+    "collection": "JSON collectResult groups comments by sourceFile, then appends the entire comments list once per group using comments ++ accumulated. Groups do not limit the appended list. Later results prepend; empty comments add nothing. Preserve emitted multiplicity, even repeated identical records. This is source control/data flow, not executed duplication or guaranteed group count.",
+    "json1": "JSON1 wraps comments, calls siReadFile and makeNonVirtual before accumulation; Format describes tabstop-8 to 1 realignment. Fixer and library dependency semantics uninspected. Do not accept this wrapper as json or claim equivalent coordinates.",
+    "errors": "Formatter onFailure writes file/message to stderr; CLI calls header, fold over files, footer on the normal path and independently selects status. A serialized list alone cannot prove no errors/completion/coverage.",
+    "wire_limits": "Object member order, exact whitespace, escape/Unicode spelling, numeric/list/Maybe encoding, platform newline/encoding/flush/failure semantics and release/runtime behavior are unverified. Source calls encode and BL.putStrLn; fixtures are hand-written, never captured tool output."
+  },
+  "profile": {
+    "id": "synthetic-shellcheck-json-nine-field-v1",
+    "status": "NORMATIVE_BOUNDED_SYNTHETIC_NOT_PROVEN_EMITTER_COMPATIBLE",
+    "root": "One JSON array only; json1 wrapper, null and concatenated documents reject.",
+    "diagnostic_fields": [
+      "file",
+      "line",
+      "endLine",
+      "column",
+      "endColumn",
+      "level",
+      "code",
+      "message",
+      "fix"
+    ],
+    "fix_fields": [
+      "replacements"
+    ],
+    "replacement_fields": [
+      "precedence",
+      "insertionPoint",
+      "line",
+      "column",
+      "endLine",
+      "endColumn",
+      "replacement"
+    ],
+    "fix_policy": "Required fix key, value null or closed replacements object. Null models Nothing normatively, not verified Aeson behavior. Empty replacements allowed; missing fix is unsupported, not empty findings.",
+    "values": "Nonempty file/message; Unicode scalar strings, decoded escapes and message newlines permitted. Replacement string may be empty. Known severities only. Coordinates and code integers 1..999999; end location lexicographically >= start; precedence integer -999999..999999; insertionPoint beforeStart or afterEnd. These bounds/range restrictions are policy, not emitter guarantees.",
+    "lexical": "Strict UTF-8, no BOM or lone surrogate; JSON space/TAB/CR/LF allowed before/within/after document, including no final newline, LF or CRLF. Arbitrary key order and JSON string escapes accepted. Numeric tokens use plain integer spelling only, no -0, fraction or exponent. Duplicate decoded keys at any depth reject even equal values; unknown fields reject without dropping raw input.",
+    "limits": {
+      "bytes": 65536,
+      "diagnostics": 128,
+      "replacements_per_fix": 128,
+      "depth": 8
+    },
+    "unsupported": "Malformed, incomplete, trailing non-whitespace, overflow, unknown or duplicate/conflicting fields, unsupported shape/value/limit -> indeterminate format evidence retaining raw bytes, never no_findings.",
+    "preservation": "Retain raw bytes and every decoded field, string and ordered array occurrence. Keep original serialized order and multiplicity; no sorting/filter/deduplication/rewrite. S6 later stage requirements remain additional. Emitted data cannot reconstruct un-emitted end/replacement file or invocation provenance; do not invent them.",
+    "process_boundary": "Format model only, not S5 process classifier. Keep all S5 separated-stream/exit/loss/stage/completion obligations and no_findings/findings/helper_failure/indeterminate distinctions. S4 expected per-unit/workflow/all-ref coverage and S6 child/parent/descendant accounting remain mandatory."
+  },
+  "comparison": {
+    "s5": "Five-field compact canonical decoder-input subset stays unchanged, not actual emitter compatibility. Nine-field source-shaped fixtures, fix data, whitespace/key order/escape alternatives are rejected by that subset. Re-encoding canonicality is not upstream output proof.",
+    "actionlint": "Five consumed fields match named emitter members. Its struct has no file,endLine,endColumn,fix storage; message trim/line shift loses original representation. Exact Go decoder/library semantics are not newly proved. This observation grants no permission for a lossy new consumer.",
+    "migration": "No runtime consumer exists. Future separate authorization must first resolve library/wire/runtime proof, then review a lossless output-profile consumer (S5 requirements/model affected), then S6 preservation integration, then full coverage/authentication/activation gates. Do not relabel/change S5 or wire S7."
+  },
+  "coverage": {
+    "unit": "SOURCE_BOUND_WORKFLOW_JOB_STEP_HELPER_PAIR",
+    "actual_expected_inventory": "NOT_DERIVED_NO_RUNTIME_ADAPTER",
+    "applicable": "INVOCATION_AND_TERMINAL_COMPLETION_REQUIRED",
+    "not_applicable": "TRUSTED_SOURCE_BOUND_REASON_REQUIRED",
+    "unknown": "REJECT",
+    "direct_groups": [
+      "changes",
+      "workflow-lint",
+      "scripts",
+      "supply-chain"
+    ],
+    "direct_success_only": true,
+    "allow_skipped": [],
+    "positive_state": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "candidate_output_authority": false
+  },
+  "identity": {
+    "envelope": [
+      "source.repository_id",
+      "source.path",
+      "source.sha",
+      "target_repository_id",
+      "event",
+      "run.id",
+      "run.attempt",
+      "graph_version"
+    ],
+    "pull_request": [
+      "pull_request_number",
+      "head_sha",
+      "base_sha",
+      "base_ref",
+      "event_sha",
+      "checkout_sha",
+      "ref"
+    ],
+    "merge_group": [
+      "group_sha",
+      "base_sha",
+      "base_ref",
+      "checkout_sha",
+      "ref"
+    ],
+    "checkout_binding": "PR checkout_sha=event_sha; merge_group checkout_sha=group_sha; never head_sha substitution"
+  },
+  "unresolved_s2_leaves": [
+    "native-context",
+    "candidate-checkout",
+    "lint-tools",
+    "actionlint",
+    "zizmor",
+    "script-checks",
+    "dependency-diff",
+    "gitleaks",
+    "native-evaluator",
+    "action-bundles",
+    "tool-assets",
+    "fixed-config",
+    "suite-expansion",
+    "host-toolchain",
+    "scan-semantics"
+  ],
+  "remaining_proof": [
+    "immutable harness/config/helper implementations and sealing",
+    "tool asset/build/installed/host bytes and source-to-binary equality",
+    "external runtime and deferred descendants",
+    "complete workflow identity and all-ref expected coverage",
+    "native context/authentication and actual selected/evaluated bytes",
+    "isolation/freshness/bypass/merge blocking",
+    "candidate semantic correctness and owner acceptance",
+    "Aeson/base/GHC serialization and actual selected format/environment/tool version",
+    "release-binary equality and executed emitter output compatibility",
+    "un-emitted file/origin data and complete occurrence provenance cannot be recovered from this JSON alone"
+  ]
+}
