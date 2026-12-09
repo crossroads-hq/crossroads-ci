@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "kind": "INERT_DEPENDENCY_MATERIAL_SOURCE_BRIDGE_NO_RUNTIME_CONSUMER",
+  "story": "DYR01-S9",
+  "closure": "UNVERIFIED_DO_NOT_WIRE",
+  "requirements_status": "SPECIFIED_NOT_ENFORCED",
+  "implementation": "UNIMPLEMENTED",
+  "future_workflow_sha": null,
+  "predecessors": [
+    {
+      "path": "docs/trusted-workflow-serialization-dependencies.md",
+      "sha256": "ca795972cbac6a258dad74520d741115d47fc28e412766bbe58980ee86a42f71"
+    },
+    {
+      "path": "scripts/trusted-workflow-serialization-dependencies.test.js",
+      "sha256": "8cc37b82a3829827ef07e9cc9e579c5807f21109c55c6eee772acc64ebc9be85"
+    },
+    {
+      "path": "templates/trusted-pr-validation.serialization-dependencies.json",
+      "sha256": "89a671b57a5dba46707b05654377075f28d49f7d15b25b00db5227566257e0a2"
+    }
+  ],
+  "collection": {
+    "cap": 4,
+    "selected_paths": [
+      "https://hackage.haskell.org/package/aeson-1.5.6.0/aeson.cabal"
+    ],
+    "requests": 1,
+    "retrieved_records": 0,
+    "outcome": "URL inaccessible through web tool; no alternate route or further collection",
+    "identity_metadata_requests": 0,
+    "stopping_rule": "Missing exact referenced material/path contract or access barrier stops affected proof UNKNOWN; unused slots do not authorize speculative source."
+  },
+  "saved_source": {
+    "shellcheck_commit": "aac0823e6b58f8a499e856e93738082691cbf212",
+    "snapshot_repository": "commercialhaskell/stackage-snapshots",
+    "snapshot_commit": "eba969f3f797b4518ee0820398a0ea5a4b58c040",
+    "snapshot_path": "lts/18/15.yaml",
+    "observed": {
+      "name": "lts-18.15",
+      "compiler": "ghc-8.10.7",
+      "publish_time": "2021-11-03T08:52:49.08142115Z",
+      "aeson": "1.5.6.0",
+      "aeson_hackage_cabal_sha256": "72c170b9fa0a4d1eaf47098902c621d0d95331cda1ebc4d86582bd557756b3ff",
+      "aeson_hackage_cabal_bytes": 6791,
+      "aeson_pantry_tree_sha256": "dc71dc020cfa2fccccf08587a4dae43dbe09884978a243ea727ff2288529b78f",
+      "aeson_pantry_tree_bytes": 37981,
+      "base": "UNKNOWN: compiler label is not package inventory",
+      "bytestring": "UNKNOWN: no exact package entry found in this one saved snapshot",
+      "scope": "A named snapshot record, not ShellCheck build selection, exact readable library source or release identity"
+    },
+    "separate_linux_recipe": "Saved linux.x86_64 build text uses cabal update/build and Dockerfile uses alpine:3.22 and unversioned apk packages. Not evidence of actual Stack snapshot or build selection.",
+    "s8_limits": [
+      "No binary/archive/package download, extraction, installation, build or upstream execution",
+      "No full repository/all-ref/transitive audit; eight named additional files and one snapshot only",
+      "No inspected lock/resolved build material inventory links this ShellCheck commit and libraries to a release asset",
+      "Snapshot hash identities are record claims; package/source bytes not retrieved or authenticated",
+      "No exact source bridge to Aeson/base/bytestring implementation; library and wire proof stopped",
+      "No lock in these inspected paths is not proof no lock exists elsewhere"
+    ]
+  },
+  "material_kinds": {
+    "declared_range": "Constraint text only; no selected version or bytes.",
+    "named_snapshot": "Named package/version/compiler and metadata/tree identity claims only.",
+    "hackage_cabal_metadata": "Exact revision Cabal file bytes with typed digest and length; not package source.",
+    "pantry_tree": "Typed Pantry serialized-tree identity/length claim; not an archive, ordinary file or Git tree/blob SHA.",
+    "package_source_tree": "Package content identity including exact root, files, paths and metadata revision; must be bridged to readable source.",
+    "git_commit_tree_blob": "Typed Git object identity with repository, commit -> root tree -> package path/tree -> relative path/blob membership, mode and exact readable bytes. A blob alone has no path/context.",
+    "archive": "Digest of specified archive representation; not extracted tree identity.",
+    "resolved_build_inventory": "Actual complete selected materials and compiler/config/platform/invocation; declaration/snapshot/recipe is insufficient.",
+    "released_asset": "Exact released byte representation and separately established build link.",
+    "installed_executed_bytes": "Separately established installed/executed bytes, host and invocation; released version or digest alone is insufficient."
+  },
+  "required_bridge": {
+    "metadata_to_package": [
+      "package name and selected version",
+      "exact Cabal metadata revision bytes, typed hash domain and byte length",
+      "exact package/tree identity with explicit format/domain and completeness",
+      "authoritative mapping receipt tying this metadata revision to that package tree"
+    ],
+    "package_to_readable_source": [
+      "repository identity and exact commit/root tree",
+      "exact package root path and tree with full unambiguous membership",
+      "exact relative source path, regular-file mode and blob identity",
+      "ordinary readable file byte digest and byte length, separate from Git object identity",
+      "receipt binding package tree/metadata to this repository/commit/tree/path/blob content"
+    ],
+    "source_to_build_asset_runtime": [
+      "actual complete externally expected resolved materials inventory",
+      "actual compiler bytes, flags/configuration/platform and invocation",
+      "separate build-to-released-asset receipt",
+      "separate released-to-installed/executed bytes and native invocation/completion receipt"
+    ]
+  },
+  "unknown": {
+    "metadata_revision": "No exact revision bytes retrieved; mutable locator is not a revision receipt.",
+    "readable_library_source": "UNKNOWN: no authoritative Pantry/package-tree-to-readable-source/path membership bridge.",
+    "base_bytestring": "UNKNOWN: ghc-8.10.7 label is not an exact package or compiler byte inventory.",
+    "actual_build_and_asset": "UNKNOWN: no actual resolved build inventory or source/compiler/material-to-asset receipt.",
+    "smallest_missing_record": "Exact referenced Cabal revision plus authoritative typed package/tree-to-readable-source mapping receipt; no arbitrary source survey.",
+    "wire": "UNKNOWN",
+    "native_runtime_owner_acceptance": "NOT_ESTABLISHED"
+  },
+  "finite_model": {
+    "location": "scripts/trusted-workflow-material-source-bridge.test.js only; pure finite literal fabricated metadata/value records; no exports",
+    "scope": "Closed shapes and exact comparison against separately supplied synthetic expected tuple; no raw metadata parser, resolver, collector, authenticator or runtime integration.",
+    "hash_domains": "Hackage Cabal file bytes, Pantry serialized tree, Git commit/tree/blob objects, ordinary file bytes, archive bytes, build inventory, released and installed/executed bytes stay typed. Same SHA256 spelling is not interchangeability.",
+    "path_receipt": "Synthetic explicit complete membership claim only; model does not recompute or authenticate a real package/Git mapping.",
+    "positive_state": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "representation": "Raw byte representation digest, decoded values/digest and occurrence count are independent expectations; no deduplication.",
+    "forgery": "Matching both sides can be fabricated; equality and shape never authenticate metadata, receipts, source/build membership or bytes.",
+    "supported_wire_claims": []
+  },
+  "coverage": {
+    "unit": "SOURCE_BOUND_WORKFLOW_JOB_STEP_HELPER_PAIR",
+    "actual_expected_inventory": "NOT_DERIVED_NO_RUNTIME_ADAPTER",
+    "applicable": "INVOCATION_AND_TERMINAL_COMPLETION_REQUIRED",
+    "not_applicable": "TRUSTED_SOURCE_BOUND_REASON_REQUIRED",
+    "unknown": "REJECT",
+    "direct_groups": [
+      "changes",
+      "workflow-lint",
+      "scripts",
+      "supply-chain"
+    ],
+    "direct_success_only": true,
+    "allow_skipped": [],
+    "positive_state": "consistent_unaccepted",
+    "positive_reason": "POLICY_MATCH_NOT_AUTHENTICATED",
+    "candidate_output_authority": false
+  },
+  "identity": {
+    "envelope": [
+      "source.repository_id",
+      "source.path",
+      "source.sha",
+      "target_repository_id",
+      "event",
+      "run.id",
+      "run.attempt",
+      "graph_version"
+    ],
+    "pull_request": [
+      "pull_request_number",
+      "head_sha",
+      "base_sha",
+      "base_ref",
+      "event_sha",
+      "checkout_sha",
+      "ref"
+    ],
+    "merge_group": [
+      "group_sha",
+      "base_sha",
+      "base_ref",
+      "checkout_sha",
+      "ref"
+    ],
+    "checkout_binding": "PR checkout_sha=event_sha; merge_group checkout_sha=group_sha; never head_sha substitution"
+  },
+  "unresolved_s2_leaves": [
+    "native-context",
+    "candidate-checkout",
+    "lint-tools",
+    "actionlint",
+    "zizmor",
+    "script-checks",
+    "dependency-diff",
+    "gitleaks",
+    "native-evaluator",
+    "action-bundles",
+    "tool-assets",
+    "fixed-config",
+    "suite-expansion",
+    "host-toolchain",
+    "scan-semantics"
+  ],
+  "retained": {
+    "s7": "Entire nine-field diagnostic/seven-field replacement/fix and serialized multiplicity profile remains unchanged, including normative versus observed distinctions.",
+    "s5": "Five-field canonical synthetic subset and separate stdout/stderr, exit/stage/loss/completion obligations and no_findings/findings/helper_failure/indeterminate remain unchanged.",
+    "s4_s6": "Expected helper/workflow/all-ref coverage plus source-bound original occurrence/error/extraction/filter/forward/parent/descendant accounting; exemption and deduplication policies stay empty.",
+    "scope": "Exactly three new inert files; no existing source or operational surface changes. Zero runtime consumers exist and none is added."
+  },
+  "remaining_proof": [
+    "immutable harness/config/helper implementations and sealing",
+    "tool asset/build/installed/host bytes and source-to-binary equality",
+    "external runtime and deferred descendants",
+    "complete workflow identity and all-ref expected coverage",
+    "native context/authentication and actual selected/evaluated bytes",
+    "isolation/freshness/bypass/merge blocking",
+    "candidate semantic correctness and owner acceptance",
+    "Aeson/base/GHC serialization and actual selected format/environment/tool version",
+    "release-binary equality and executed emitter output compatibility",
+    "un-emitted file/origin data and complete occurrence provenance cannot be recovered from this JSON alone",
+    "Exact library source bridge, complete resolved material inventory and actual source/compiler/library/build/asset linkage",
+    "Primitive/nested encoding and output-layer semantics and actual emitted-byte compatibility"
+  ]
+}
