@@ -55,6 +55,9 @@ jobs:
               - '.github/workflows/_supply-chain.yml'
               - '.github/workflows/_secret-sweep.yml'
               - 'scripts/**'
+              # Read by the trusted-workflow tests, including the S2 binding
+              # history check; an inventory-only edit must still run them.
+              - 'templates/**'
               - 'governance/**'
               - 'actions/**'
               - 'runner-host/**'
@@ -82,6 +85,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: scripts/trusted-workflow-inventory-history.test.js
+          # checks that each inventory s2[].commit is an ancestor of HEAD, so a
+          # squash or rebase merge cannot drop the bound commit unnoticed. It
+          # fails on a shallow clone rather than guessing.
+          fetch-depth: 0
 
       - name: Shell syntax
         run: |

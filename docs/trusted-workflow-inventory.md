@@ -5,7 +5,10 @@ S2 graph/template bytes at `e7310be1e8636bc48108c729505750379043196c`.
 The configuration is a specification, with no harness, loader, generator, workflow,
 installer, authenticator or live adapter. Neither file is an execution interface.
 The final reviewed commit externally binds both; no recursive self-hash or future
-workflow SHA is invented. A policy owner must separately govern any future promotion.
+workflow SHA is invented. `scripts/trusted-workflow-inventory-history.test.js`
+requires each bound commit to exist, be an ancestor of the checked-out `HEAD` and
+hold the declared blob at its path, so a squash or rebase merge that drops it from
+history fails CI. It needs full history and fails on a shallow clone. A policy owner must separately govern any future promotion.
 
 The collection is finite: two existing action commits, their root and `dist` tree
 paths, action metadata and two unique declared entrypoint blobs (three roles),
