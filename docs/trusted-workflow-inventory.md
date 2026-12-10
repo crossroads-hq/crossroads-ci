@@ -1,7 +1,7 @@
 # Permitted inventory and governed configuration
 
 DYR01-S3 adds inert data outside workflow discovery. The inventory binds the exact
-S2 graph/template bytes at `c991ae3528fd5915b227634c1fca82f39ccf011a`.
+S2 graph/template bytes at `e7310be1e8636bc48108c729505750379043196c`.
 The configuration is a specification, with no harness, loader, generator, workflow,
 installer, authenticator or live adapter. Neither file is an execution interface.
 The final reviewed commit externally binds both; no recursive self-hash or future
