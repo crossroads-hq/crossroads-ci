@@ -5,18 +5,18 @@
   "closure": "UNVERIFIED_DO_NOT_WIRE",
   "s2": [
     {
-      "commit": "c991ae3528fd5915b227634c1fca82f39ccf011a",
+      "commit": "e7310be1e8636bc48108c729505750379043196c",
       "path": "templates/trusted-pr-validation.template.json",
-      "blob": "131bdfcc9778fb7a9eb95b267b236626ca22f86c",
-      "sha256": "612a36399b27930085cfb654c64e1218cde48257363e0b830bf6793f884e95c9",
-      "bytes": 4284
+      "blob": "30d5d4c9dfd4b07c2164161f16905b02be4ce1fc",
+      "sha256": "856f44fcdfcfb7745007cee37cecc6085ebbc26d32db4cd63d6866985ff57773",
+      "bytes": 4260
     },
     {
-      "commit": "c991ae3528fd5915b227634c1fca82f39ccf011a",
+      "commit": "e7310be1e8636bc48108c729505750379043196c",
       "path": "templates/trusted-pr-validation.graph.json",
-      "blob": "8c7bced71ee5640ec08ee83de309c8f32eefc4a6",
-      "sha256": "7fc66eddad49773362f1563509a838dd34ecf98c74d78a73c0d94698779f8a82",
-      "bytes": 10713
+      "blob": "eb3aaee77a97590ca7cca3db6bf4f8a95f95e9fb",
+      "sha256": "298a8af340314955663b3d3bfc7e1443de853c74ebb90ca90e42fd4d9a501dfd",
+      "bytes": 10935
     }
   ],
   "future_workflow_sha": null,

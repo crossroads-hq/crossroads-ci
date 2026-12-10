@@ -37,7 +37,7 @@ function inspect(i, c) {
   assert.deepEqual(i.s2.map(x => x.path), ["templates/trusted-pr-validation.template.json", "templates/trusted-pr-validation.graph.json"]);
   for (const s of i.s2) {
     keys(s, "commit path blob sha256 bytes");
-    assert.equal(s.commit, "c991ae3528fd5915b227634c1fca82f39ccf011a");
+    assert.equal(s.commit, "e7310be1e8636bc48108c729505750379043196c");
     const b = read(s.path);
     assert.equal(s.bytes, b.length); assert.equal(s.sha256, sha256(b));
     assert.equal(s.blob, crypto.createHash("sha1").update(`blob ${b.length}\0`).update(b).digest("hex"));

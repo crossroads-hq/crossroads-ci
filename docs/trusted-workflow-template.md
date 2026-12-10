@@ -50,9 +50,13 @@ to inspect this artifact.
 
 All four direct IDs (`changes`, `workflow-lint`, `scripts`, `supply-chain`) must
 succeed, including on documentation-only PRs. There is no path skip or generic
-allow-skipped rule. Every job uses `!cancelled()` plus a prerequisite-success
-assertion, so failure cannot be hidden by implicit success conditions. A cancelled,
-skipped, missing or unknown mandatory descendant cannot produce group success.
+allow-skipped rule. Only the evaluator, the gate, uses `!cancelled()`, so it runs
+after any failed, skipped or cancelled need and rejects it. Every other job uses
+`success()`: a failed need skips it, so a context that rejects an unknown source,
+event, target or run never reaches candidate checkout or execution. A skip does
+not hide a failure, because the evaluator rejects every non-success result,
+skipped included. A cancelled, skipped, missing or unknown mandatory descendant
+cannot produce group success.
 No `continue-on-error` or dynamic matrix is permitted. The evaluator additionally
 depends directly on each declared child job; parent success alone is insufficient.
 
