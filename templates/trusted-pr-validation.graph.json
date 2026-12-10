@@ -2,7 +2,7 @@
   "schema_version": 1,
   "graph_version": "dyr01-s2-v1",
   "template_path": "templates/trusted-pr-validation.template.json",
-  "template_sha256": "612a36399b27930085cfb654c64e1218cde48257363e0b830bf6793f884e95c9",
+  "template_sha256": "856f44fcdfcfb7745007cee37cecc6085ebbc26d32db4cd63d6866985ff57773",
   "closure": "UNVERIFIED_DO_NOT_WIRE",
   "source_commit_policy": "Graph/template identity bound externally by reviewed commit and SHA256; no self-hash",
   "jobs": [
@@ -55,5 +55,5 @@
     {"name": "pyflakes", "version": "4.0.2", "sha256": "01faee1160feadfd9d58c9631a895126ba2032c2e8748e32a96ab51cbd084c6d"},
     {"name": "gitleaks", "version": "8.30.1", "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"}
   ],
-  "failure_semantics": "Each job runs after failed needs unless cancelled; assert every need success before work. Cancellation, skip, missing or unknown result cannot yield a successful aggregate. Unimplemented/unverified mandatory leaf prevents closure even if all job results say success."
+  "failure_semantics": "Only evaluator (the gate) runs after failed needs, with !cancelled(); every other job uses success(), so a failed, skipped or cancelled need skips it and no candidate checkout or execution starts after a rejected context. A skip does not hide failure: evaluator rejects every non-success need, skipped included. Cancellation, skip, missing or unknown result cannot yield a successful aggregate. Unimplemented/unverified mandatory leaf prevents closure even if all job results say success."
 }

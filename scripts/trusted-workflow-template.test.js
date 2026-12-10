@@ -16,6 +16,11 @@ const GROUPS = ["changes", "workflow-lint", "scripts", "supply-chain"];
 // Zones are pinned by job id, not taken from each job's own label, so relabelling
 // a trusted job as candidate cannot lift the candidate-code restrictions below.
 const TRUSTED_JOBS = ["context", "changes", "lockfile-applicability", "supply-chain", "evaluator"];
+// Conditions are pinned by job id too. Only the gate (evaluator) runs after a failed
+// need; every other job keeps the success condition, so a rejected context skips the
+// candidate jobs instead of letting them check out and execute candidate code.
+const GATE_CONDITION = "!cancelled()", DEFAULT_CONDITION = "success()";
+const conditionOf = id => id === "evaluator" ? GATE_CONDITION : DEFAULT_CONDITION;
 const copy = value => structuredClone(value);
 const sha = (value, size) => typeof value === "string" && new RegExp(`^[a-f0-9]{${size}}$`, "u").test(value) && value.length === size;
 
@@ -70,7 +75,8 @@ function inspect(t, g) {
     assert.deepEqual(Object.keys(j).sort(), ["id","needs","zone","runner","fresh_vm","permissions","condition","continue_on_error","matrix","steps"].sort());
     assert.equal(j.zone, TRUSTED_JOBS.includes(j.id) ? "trusted" : "candidate", `zone of ${j.id} is pinned`);
     assert.equal(j.runner, "ubuntu-24.04"); assert.equal(j.fresh_vm, true);
-    assert.equal(j.condition, "!cancelled()"); assert.equal(j.continue_on_error, false); assert.equal(j.matrix, null);
+    assert.equal(j.condition, conditionOf(j.id), `condition of ${j.id} is pinned`);
+    assert.equal(j.continue_on_error, false); assert.equal(j.matrix, null);
     assert.deepEqual(j.permissions, j.zone === "trusted" ? { contents:"read", actions:"read" } : { contents:"read" });
     assert.ok(j.steps.length > 0); j.steps.forEach(reach);
     if (j.zone === "trusted") for (const id of closure(j.steps)) {
@@ -98,6 +104,23 @@ const success = Object.fromEntries(graph.jobs.map(j => [j.id, "success"]));
 const fabricated = Object.fromEntries(graph.leaves.map(l => [l.id, "verified"]));
 
 test("inert placement, finite graph, exact edges, source pins and restrictions", () => inspect(template, graph));
+// Finite model of native scheduling: a job whose condition is the success default is
+// skipped unless every need succeeded; the gate condition runs it regardless.
+function schedule(failed) {
+  const results = {};
+  for (const id of acyclic(template.jobs, "needs")) {
+    const j = template.jobs.find(x => x.id === id);
+    const runs = j.condition === GATE_CONDITION || j.needs.every(n => results[n] === "success");
+    results[id] = !runs ? "skipped" : id === failed ? "failure" : "success";
+  }
+  return results;
+}
+for (const failed of ["context", "changes"]) test(`failed ${failed}: no candidate job runs, gate runs and rejects`, () => {
+  const results = schedule(failed);
+  for (const j of template.jobs.filter(x => x.zone === "candidate")) assert.equal(results[j.id], "skipped", j.id);
+  assert.equal(results.evaluator, "success");
+  assert.equal(model(results, fabricated), "rejected");
+});
 test("all successful parents cannot cover unresolved mandatory leaves", () => assert.equal(model(success, {}), "unverified"));
 test("even fabricated matching proof strings cannot establish authenticity", () => assert.equal(model(success, fabricated), "consistent_unaccepted"));
 function applicability(event, dependencyOutcome, newLockfile) {
@@ -132,7 +155,6 @@ const mutations = [
   ["single-CPU runner", t => t.jobs[2].runner = "ubuntu-slim"],
   ["hidden matrix", t => t.jobs[2].matrix = { x:[1,2] }],
   ["failure swallowed", t => t.jobs[2].continue_on_error = true],
-  ["implicit success", t => t.jobs.at(-1).condition = "success()"],
   ["missing child need", t => t.jobs.at(-1).needs.pop()],
   ["unknown dependency", t => t.jobs[2].needs.push("absent")],
   ["cycle", t => t.jobs[0].needs.push("evaluator")],
@@ -149,6 +171,15 @@ for (const [name, mutate] of [
   ["false graph closure", g => g.closure = "verified"],
   ["template substitution", g => g.template_sha256 = "a".repeat(64)],
 ]) test(`rejects ${name}`, () => { const g = copy(graph); mutate(g); assert.throws(() => inspect(template,g)); });
+// Condition pins: `!cancelled()` belongs to the gate only, and the gate must keep it.
+for (const [name, id, condition] of [
+  ["candidate job run after failed needs", "scripts", GATE_CONDITION],
+  ["non-gate trusted job run after failed needs", "supply-chain", GATE_CONDITION],
+  ["gate skipped by a failed need", "evaluator", DEFAULT_CONDITION],
+]) test(`rejects ${name}`, () => {
+  const t = copy(template); t.jobs.find(j => j.id === id).condition = condition;
+  assert.throws(() => inspect(t, graph), new RegExp(`condition of ${id} is pinned`, "u"));
+});
 // Trust-zone bypasses: each mutation is otherwise self-consistent across template
 // and graph, so it must be caught by the zone pin or the trusted closure check.
 for (const [name, mutateT, mutateG, reason] of [
