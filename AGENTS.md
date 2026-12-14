@@ -48,6 +48,28 @@ bumps its pinned commit, and the scheduled jobs that run from `main`
 (`branch-cleanup.yml`, `runner-cleanup.yml`, `fleet-drift-audit.yml`) act on the
 repositories in `governance/repositories.txt` at their next run.
 
+## Stacked and single pull requests
+
+This is the owner's rule of 2026-12-14. Use a stack where the work allows, so that an
+update of `main` does not restart the checks of every open pull request. Each pull
+request in a stack carries its own assigned story, as ADR-0017 allows one branch and one
+pull request per story; its branch is built on the branch of the one below and takes
+updates by merge, never by rebase. The pull requests in a stack stay draft and are marked
+ready from the bottom up, two at a time, or three when no other Crossroads repository has
+CI running. A full run takes over two hours, and the count is across all Crossroads
+repositories, not per repository, so that a failure does not hold every runner. A stacked
+pull request gets auto-merge, where ADR-0018 allows it, only once its base is `main`.
+`node scripts/merge-ready.js` reports where each pull request in a stack stands.
+
+A single pull request is marked ready once every review finding on its draft is fixed,
+every review comment is answered and the checks that run on drafts pass. Marking it ready
+starts the Codex review. Once CI is green and that review reports no open blocking
+finding on its head commit, the agent turns on auto-merge where ADR-0018 allows it, and
+otherwise hands the pull request to the owner. After each merge, `update-stale-prs.yml`
+brings the other ready pull requests based on `main` that have auto-merge on up to date
+with `main`. It never updates a draft, a pull request based on another branch, or one
+without auto-merge, which here is almost every pull request.
+
 ## Code Review Rules
 
 ### Review contract
