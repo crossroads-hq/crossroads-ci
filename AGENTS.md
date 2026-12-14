@@ -31,10 +31,22 @@ more.
   message names it, and some changes never: see "What the approval does not cover" in the
   record. A pin change also needs the owner's assignment message to name it, and follows
   the "Pins" rules below.
-- An agent never merges, turns on auto-merge or adds a pull request to a merge queue.
+- An agent never merges by any means other than the auto-merge that "Auto-merge" below
+  allows, and never adds a pull request to a merge queue.
 - Reviewers: flag private data in any change here, as the first bullet above describes.
   The rest of this section and the sections after it govern how agents work here; they
   add no review rule.
+
+## Auto-merge
+
+Once crossroads-os ADR-0018 reads accepted on crossroads-os `main`, an agent may turn on
+auto-merge for a pull request made under ADR-0017 as that record allows. A change to any
+file the section above lists is a major change under ADR-0018 point 4, so almost every
+pull request here is marked "Big one, review" and waits for the owner. A merge here
+reaches other repositories in two ways: a fleet repository runs it once that repository
+bumps its pinned commit, and the scheduled jobs that run from `main`
+(`branch-cleanup.yml`, `runner-cleanup.yml`, `fleet-drift-audit.yml`) act on the
+repositories in `governance/repositories.txt` at their next run.
 
 ## Code Review Rules
 
