@@ -8,6 +8,68 @@ review contract (`guidelines-file: AGENTS.md` in `.github/workflows/ci.yml`),
 read from the base branch so a pull request cannot change the rules it is
 reviewed under.
 
+## Standing approval for assigned stories
+
+crossroads-os ADR-0017 reads accepted on crossroads-os `main` since 2026-12-14. This
+section, merged by the owner, is the adoption that record requires, and it covers work in
+this public repository. A story the owner assigns as that record defines is the owner's
+approval, in this repository, for the actions and limits the record lists, and nothing
+more.
+
+- This repository is public, so the record's rules for public repositories apply. The
+  story ID, its issue link and the owner's quoted assignment go only in the story's
+  tracking issue in a private Crossroads repository. Nothing private appears here: not in
+  a branch name, commit message, pull request title or body, label, comment, code or file
+  name. The pull request body names that tracking record only by the date of the owner's
+  assignment message, and the specialist review checks that the record exists, quotes the
+  assignment and links the pull request.
+- Almost every file here defines a check, its inputs or the review rules: `.github/`,
+  `actions/`, `templates/`, `governance/`, `runner-host/`, `scripts/`, `docs/` and this
+  file. Under `docs/`, the trusted-workflow tests check the hashes of files, and the
+  `.sha256` files bind the admission sources; only `docs/superpowers/` and `README.md`
+  hold none. The record covers changing such a file only when the owner's assignment
+  message names it, and some changes never: see "What the approval does not cover" in the
+  record. A pin change also needs the owner's assignment message to name it, and follows
+  the "Pins" rules below.
+- An agent never merges by any means other than the auto-merge that "Auto-merge" below
+  allows, and never adds a pull request to a merge queue.
+- Reviewers: flag private data in any change here, as the first bullet above describes.
+  The rest of this section and the sections after it govern how agents work here; they
+  add no review rule.
+
+## Auto-merge
+
+Once crossroads-os ADR-0018 reads accepted on crossroads-os `main`, an agent may turn on
+auto-merge for a pull request made under ADR-0017 as that record allows. A change to any
+file the section above lists is a major change under ADR-0018 point 4, so almost every
+pull request here is marked "Big one, review" and waits for the owner. A merge here
+reaches other repositories in two ways: a fleet repository runs it once that repository
+bumps its pinned commit, and the scheduled jobs that run from `main`
+(`branch-cleanup.yml`, `runner-cleanup.yml`, `fleet-drift-audit.yml`) act on the
+repositories in `governance/repositories.txt` at their next run.
+
+## Stacked and single pull requests
+
+This is the owner's rule of 2026-12-14. Use a stack where the work allows, so that an
+update of `main` does not restart the checks of every open pull request. Each pull
+request in a stack carries its own assigned story, as ADR-0017 allows one branch and one
+pull request per story; its branch is built on the branch of the one below and takes
+updates by merge, never by rebase. The pull requests in a stack stay draft and are marked
+ready from the bottom up, two at a time, or three when no other Crossroads repository has
+CI running. A full run takes over two hours, and the count is across all Crossroads
+repositories, not per repository, so that a failure does not hold every runner. A stacked
+pull request gets auto-merge, where ADR-0018 allows it, only once its base is `main`.
+`node scripts/merge-ready.js` reports where each pull request in a stack stands.
+
+A single pull request is marked ready once every review finding on its draft is fixed,
+every review comment is answered and the checks that run on drafts pass. Marking it ready
+starts the Codex review. Once CI is green and that review reports no open blocking
+finding on its head commit, the agent turns on auto-merge where ADR-0018 allows it, and
+otherwise hands the pull request to the owner. After each merge, `update-stale-prs.yml`
+brings the other ready pull requests based on `main` that have auto-merge on up to date
+with `main`. It never updates a draft, a pull request based on another branch, or one
+without auto-merge, which here is almost every pull request.
+
 ## Code Review Rules
 
 ### Review contract
