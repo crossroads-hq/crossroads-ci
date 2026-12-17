@@ -64,14 +64,14 @@ function readEvent(file) {
 // Scan full JSON grammar before parsing its data. Decoded keys detect duplicate
 // spellings; array paths avoid collisions with dotted/escaped property names.
 // Raw identity tokens are checked before JSON.parse can round numeric values.
-function parseEvent(input) {
+function parseEvent(input, mergeGroup) {
   let at = 0;
   const identities = new Map();
-  const identityPaths = [
+  const identityPaths = (mergeGroup ? [["repository", "id"]] : [
     ["number"], ["pull_request", "number"],
     ["pull_request", "head", "repo", "id"],
     ["pull_request", "base", "repo", "id"],
-  ].map(parts => JSON.stringify(parts));
+  ]).map(parts => JSON.stringify(parts));
   function invalid() { throw new SyntaxError(); }
   function space() { while (at < input.length && /[ \t\r\n]/.test(input[at])) at++; }
   function string() {
@@ -133,9 +133,36 @@ function parseEvent(input) {
       (token.length < 16 || token <= "9007199254740991");
   }
   const validIdentities = identityPaths.every((key, index) =>
-    index === 0 && !identities.has(key) || safeIdentity(identities.get(key)));
+    !mergeGroup && index === 0 && !identities.has(key) || safeIdentity(identities.get(key)));
   if (!validIdentities) return null;
   return JSON.parse(input);
+}
+
+// Deliberately matches the comparator's conservative local queue-ref policy.
+// It is not a guarantee about every provider-generated ref.
+function mergeGroupRef(ref) {
+  const prefix = "refs/heads/gh-readonly-queue/main/";
+  if (!ref.startsWith(prefix) || ref.length === prefix.length || /[^\x21-\x7e]|[~^:?*\[\\]/.test(ref) ||
+      ref.includes("..") || ref.includes("@{")) return false;
+  return ref.split("/").every(part => part.length > 0 && !part.startsWith(".") && !part.endsWith(".") && !part.endsWith(".lock"));
+}
+
+function groupCandidate(event, env) {
+  const group = field(event, "merge_group");
+  const repository = field(event, "repository");
+  const commit = field(group, "head_commit");
+  if (field(event, "action") !== "checks_requested" || !object(group) || !object(repository) || !object(commit) ||
+      field(repository, "id") !== 1343918015 || field(repository, "full_name") !== REPOSITORY) {
+    return held("UNQUALIFIED_MERGE_GROUP");
+  }
+  if (!["head_sha", "base_sha", "head_ref", "base_ref"].every(key => text(field(group, key))) ||
+      !text(field(commit, "id")) || !sha(group.head_sha) || !sha(group.base_sha) || !sha(commit.id) ||
+      commit.id !== group.head_sha || group.head_sha !== env.GITHUB_SHA || group.head_ref !== env.GITHUB_REF ||
+      group.base_ref !== "refs/heads/main" || !mergeGroupRef(group.head_ref)) return held("WRONG_CANDIDATE");
+  return {
+    kind: "merge_group", group_sha: group.head_sha, base_sha: group.base_sha,
+    base_ref: group.base_ref, checkout_sha: group.head_sha, ref: group.head_ref,
+  };
 }
 
 function capture() {
@@ -146,27 +173,39 @@ function capture() {
     return held("INVALID_NATIVE_CONTEXT");
   }
   if (!["pull_request", "merge_group"].includes(env.GITHUB_EVENT_NAME)) return held("UNSUPPORTED_EVENT");
-  // No merge-group payload or PR-only base field is qualified here.
-  if (env.GITHUB_EVENT_NAME === "merge_group") return held("UNQUALIFIED_MERGE_GROUP");
-  if (!text(env.GITHUB_BASE_REF)) return held("INVALID_NATIVE_CONTEXT");
+  const mergeGroup = env.GITHUB_EVENT_NAME === "merge_group";
+  if (mergeGroup ? env.GITHUB_BASE_REF !== undefined && env.GITHUB_BASE_REF !== "" : !text(env.GITHUB_BASE_REF)) {
+    return held("INVALID_NATIVE_CONTEXT");
+  }
   if (env.GITHUB_REPOSITORY_ID !== REPOSITORY_ID || env.GITHUB_REPOSITORY !== REPOSITORY) return held("WRONG_TARGET");
   const prefix = `${REPOSITORY}/${WORKFLOW}@`;
   if (env.GITHUB_JOB !== "context" || !sha(env.GITHUB_WORKFLOW_SHA) ||
       !env.GITHUB_WORKFLOW_REF.startsWith(prefix) || env.GITHUB_WORKFLOW_REF.length === prefix.length) return held("WRONG_SOURCE");
   let event;
-  try { event = parseEvent(readEvent(env.GITHUB_EVENT_PATH)); }
+  try { event = parseEvent(readEvent(env.GITHUB_EVENT_PATH), mergeGroup); }
   catch { return held("INVALID_EVENT_FILE"); }
-  if (event === null) return held("WRONG_PR_IDENTITY");
-  const pr = field(event, "pull_request");
-  const number = field(pr, "number");
-  const head = field(pr, "head");
-  const base = field(pr, "base");
-  if (field(event, "number") !== undefined && event.number !== number ||
-      [head, base].some(side => field(field(side, "repo"), "id") !== 1343918015 ||
-        field(field(side, "repo"), "full_name") !== REPOSITORY)) return held("WRONG_PR_IDENTITY");
-  if (!sha(field(head, "sha")) || !sha(field(base, "sha")) || !sha(env.GITHUB_SHA) ||
-      field(base, "ref") !== "main" || env.GITHUB_BASE_REF !== "main" ||
-      env.GITHUB_REF !== `refs/pull/${number}/merge`) return held("WRONG_CANDIDATE");
+  let candidate;
+  if (mergeGroup) {
+    candidate = groupCandidate(event, env);
+    if (candidate.state === "held") return candidate;
+  } else {
+    if (event === null) return held("WRONG_PR_IDENTITY");
+    const pr = field(event, "pull_request");
+    const number = field(pr, "number");
+    const head = field(pr, "head");
+    const base = field(pr, "base");
+    if (field(event, "number") !== undefined && event.number !== number ||
+        [head, base].some(side => field(field(side, "repo"), "id") !== 1343918015 ||
+          field(field(side, "repo"), "full_name") !== REPOSITORY)) return held("WRONG_PR_IDENTITY");
+    if (!sha(field(head, "sha")) || !sha(field(base, "sha")) || !sha(env.GITHUB_SHA) ||
+        field(base, "ref") !== "main" || env.GITHUB_BASE_REF !== "main" ||
+        env.GITHUB_REF !== `refs/pull/${number}/merge`) return held("WRONG_CANDIDATE");
+    candidate = {
+      kind: "pull_request", pull_request_number: String(number),
+      head_sha: head.sha, base_sha: base.sha, base_ref: "refs/heads/main",
+      event_sha: env.GITHUB_SHA, checkout_sha: env.GITHUB_SHA, ref: env.GITHUB_REF,
+    };
+  }
   return {
     schema_version: 1,
     state: "captured_unaccepted",
@@ -174,13 +213,9 @@ function capture() {
       schema_version: 1,
       target_repository_id: env.GITHUB_REPOSITORY_ID,
       source: { repository_id: env.GITHUB_REPOSITORY_ID, path: WORKFLOW, sha: env.GITHUB_WORKFLOW_SHA },
-      event: "pull_request",
+      event: env.GITHUB_EVENT_NAME,
       run: { id: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT },
-      candidate: {
-        kind: "pull_request", pull_request_number: String(number),
-        head_sha: head.sha, base_sha: base.sha, base_ref: "refs/heads/main",
-        event_sha: env.GITHUB_SHA, checkout_sha: env.GITHUB_SHA, ref: env.GITHUB_REF,
-      },
+      candidate,
     },
     provenance: {
       graph_version: "dyr01-s2-v1", workflow_ref: env.GITHUB_WORKFLOW_REF,
