@@ -534,8 +534,13 @@ test("group queue predicate and native/payload byte boundaries match the conserv
 });
 
 test("group truncation, output byte bound and complete-looking failed flush remain failures", () => {
-  const f = groupFixture();
-  hold(f, "INVALID_EVENT_FILE", { preload: preload(f, 'const read = fs.readSync; fs.readSync = (...args) => { fs.truncateSync(file, 0); return read(...args); };') });
+  for (const inline of [false, true]) {
+    const f = groupFixture();
+    const hook = preload(f, 'const read = fs.readSync; fs.readSync = (...args) => { fs.truncateSync(file, 0); return read(...args); };');
+    const result = run(f, inline, { preload: hook });
+    assert.equal(result.status, 2);
+    assert.deepEqual(record(result), { schema_version: 1, state: "held", reason: "INVALID_EVENT_FILE" });
+  }
   for (const size of [16384, 16385]) {
     const g = groupFixture();
     const hook = preload(g, `const length = Buffer.byteLength; Buffer.byteLength = (value, ...args) => typeof value === "string" && value.startsWith('{"schema_version":1,"state":"captured_unaccepted"') ? ${size} : length(value, ...args);`);
