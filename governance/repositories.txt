@@ -43,6 +43,14 @@ crossroads-hq/crossroads-evolution          full       main
 # workflow-lint and supply-chain legs.
 crossroads-hq/hq                            full       main
 
+# Tier B — private applications, Crossroads Studio program
+# Crossroads Studio, the authoring surface (tier property: experiment).
+# Listed as `minimal` from 2026-09-26. Its CI workflow landed on main
+# 2026-10-12; the gate job was named "PR Validation" on 2026-12-19, which is
+# what `full` requires, and the fleet-profile property now reads `full`. The
+# gate runs on GitHub-hosted runners.
+crossroads-hq/crossroads-studio             full       main
+
 # Tier C — docs / contract repositories
 crossroads-hq/crossroads-agent-system       full       main
 # Sanity gate (conflict markers + JSON validity) added 2026-08-23 once
@@ -67,13 +75,12 @@ crossroads-hq/crossroads-os                 full       main
 # the org, so no org ruleset or fleet script governs it.
 crossroads-hq/skills                        minimal    main
 
-# Tier D — Crossroads Studio program repositories, no CI yet. Both sat at
-# fleet-profile=none (the property's default), so no org ruleset reached
-# them and audit-fleet-drift.sh flagged each as MUST FIX. Neither has a
+# Tier D — Crossroads Studio program repository, no CI yet. It sat at
+# fleet-profile=none (the property's default), so no org ruleset reached it
+# and audit-fleet-drift.sh flagged it as MUST FIX. It has no
 # .github/workflows directory, so `minimal` rather than `full`. Property set
-# and entries added 2026-09-26. crossroads-platform is paused
-# (ARCH-PLATFORM-001); crossroads-studio is the authoring surface.
-crossroads-hq/crossroads-studio             minimal    main
+# and entry added 2026-09-26. crossroads-platform is paused
+# (ARCH-PLATFORM-001).
 crossroads-hq/crossroads-platform           minimal    main
 
 # Tier D — Brain program repository. Created 2026-10-18 on the owner's instruction,
