@@ -1,0 +1,141 @@
+# Reusable: drive the real NVDA screen reader against a repository's own
+# Playwright tests in Chrome, Edge and Firefox, and assert on what it says.
+#
+# Speech is asserted as text through Guidepup. No audio is played or recorded.
+#
+# Static accessibility checks (axe) are deliberately not here: they need no
+# Windows machine and no screen reader, so they belong in the caller's ordinary
+# Playwright or unit tests on Linux.
+#
+# The caller's package.json must pin @playwright/test, @guidepup/guidepup,
+# @guidepup/playwright and @guidepup/setup in its lockfile, and its Playwright
+# config must name its projects as the `browsers` input does.
+# fixtures/screen-reader is a working example; docs/screen-reader-tests.md has
+# the caller snippet, the limits, and the self-hosted setup.
+name: Screen reader
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory holding package.json and package-lock.json.
+        type: string
+        required: false
+        default: "."
+      config:
+        description: Playwright config for these tests, relative to working-directory.
+        type: string
+        required: false
+        default: playwright.config.ts
+      browsers:
+        description: >-
+          JSON array of Playwright project names, one job each. The install step
+          knows `chrome`, `msedge` and `firefox`; any other name is refused.
+        type: string
+        required: false
+        default: '["chrome","msedge","firefox"]'
+      runner-labels:
+        description: >-
+          JSON array of `runs-on` labels. Defaults to a GitHub-hosted Windows
+          machine, which is new for every job. A private repository may name the
+          dedicated self-hosted machine,
+          `["self-hosted","Windows","X64","screen-reader"]`. The job then skips
+          itself on a public repository and on a pull request from a fork,
+          because it runs the branch's own code on a machine that persists.
+        type: string
+        required: false
+        default: '["windows-2025"]'
+      timeout-minutes:
+        description: Limit for each browser's job.
+        type: number
+        required: false
+        default: 20
+
+permissions:
+  contents: read
+
+jobs:
+  nvda:
+    name: NVDA (${{ matrix.browser }})
+    # Hosted machines are always allowed. A self-hosted one only from a private
+    # repository, and never for a fork's pull request. A caller that puts this
+    # in its merge gate must not list it under allow-skipped, so a skip caused
+    # by this guard fails the gate instead of passing it.
+    if: >-
+      !contains(fromJSON(inputs.runner-labels), 'self-hosted') ||
+      (github.event.repository.private == true &&
+      (!github.event.pull_request ||
+      github.event.pull_request.head.repo.full_name == github.repository))
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.browsers) }}
+    runs-on: ${{ fromJSON(inputs.runner-labels) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      BROWSER: ${{ matrix.browser }}
+      CONFIG: ${{ inputs.config }}
+    steps:
+      # NVDA reads and drives the desktop of a signed-in user. A runner
+      # installed as a Windows service has no such desktop, and a locked screen
+      # hides it; both would otherwise surface as a confusing focus timeout.
+      - name: Check this machine can run a screen reader
+        working-directory: ${{ github.workspace }}
+        run: |
+          if (-not $IsWindows) { throw "NVDA needs Windows; this runner is $env:RUNNER_OS." }
+          if ($env:BROWSER -notin 'chrome', 'msedge', 'firefox') { throw "Unknown browser '$env:BROWSER'. Use chrome, msedge or firefox." }
+          $session = (Get-Process -Id $PID).SessionId
+          Write-Host "User $env:USERNAME, Windows session $session"
+          if ($session -eq 0) { throw 'The runner is in session 0, so it was installed as a service. Run it as an app under a signed-in user.' }
+          if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) { throw 'The desktop is locked. Unlock it and turn off automatic locking for this user.' }
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Both come from the caller's lockfile: `--no-install` refuses to fetch a
+      # copy that is not in it. Guidepup checks its NVDA build against a SHA-256
+      # that ships inside the pinned package.
+      - name: Install NVDA and the browser
+        run: |
+          npx --no-install guidepup install nvda
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Chrome and Edge are the installed, released browsers. Playwright can
+          # only drive its own build of Firefox.
+          if ($env:BROWSER -eq 'firefox') { npx --no-install playwright install firefox }
+          exit $LASTEXITCODE
+
+      - name: Run the screen reader tests
+        run: npx --no-install playwright test --config $env:CONFIG --project $env:BROWSER
+
+      # A killed test can leave NVDA running, which would talk over the next job
+      # on a machine that persists.
+      - name: Stop a leftover NVDA
+        if: ${{ always() }}
+        working-directory: ${{ github.workspace }}
+        run: Get-Process -Name nvda -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: screen-reader-${{ matrix.browser }}
+          path: ${{ inputs.working-directory }}/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
