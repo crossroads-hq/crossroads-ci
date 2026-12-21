@@ -40,9 +40,10 @@ on:
           machine, which is new for every job. A private repository may name the
           dedicated self-hosted machine,
           `["self-hosted","Windows","X64","screen-reader"]`. Any value other
-          than the default is refused, and the job fails, on a public
-          repository or a pull request from a fork, because the job runs the
-          branch's own code on a machine that persists.
+          than the default is refused, and the job fails, unless a private
+          repository runs it on its default branch (a schedule, a push or a
+          manual run). Pull request code never reaches a machine that
+          persists.
         type: string
         required: false
         default: '["windows-2025"]'
@@ -77,8 +78,7 @@ jobs:
     runs-on: >-
       ${{ fromJSON((inputs.runner-labels == '["windows-2025"]' ||
       (github.event.repository.private == true &&
-      (!github.event.pull_request ||
-      github.event.pull_request.head.repo.full_name == github.repository)))
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
       && inputs.runner-labels || '["ubuntu-latest"]') }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
@@ -97,7 +97,7 @@ jobs:
       - name: Check this machine can run a screen reader
         working-directory: ${{ github.workspace }}
         run: |
-          if (-not $IsWindows) { throw "Not a Windows machine ($env:RUNNER_OS). Either runner-labels names one that is not, or it names a self-hosted machine from a public repository or a fork's pull request, which is refused." }
+          if (-not $IsWindows) { throw "Not a Windows machine ($env:RUNNER_OS). Either runner-labels names one that is not, or it names a self-hosted machine, which only a private repository's default branch may use." }
           if ($env:BROWSER -notin 'chrome', 'msedge', 'firefox') { throw "Unknown browser '$env:BROWSER'. Use chrome, msedge or firefox." }
           $session = (Get-Process -Id $PID).SessionId
           Write-Host "User $env:USERNAME, Windows session $session"

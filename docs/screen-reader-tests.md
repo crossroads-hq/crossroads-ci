@@ -71,8 +71,8 @@ Everything in this section is for the owner to do by hand. No workflow or agent 
 
 ### Why the setup is strict
 
-A self-hosted machine runs whatever code is on the branch being tested, and keeps its disk
-afterwards. Assume that code can read and change anything the runner's Windows account can,
+A self-hosted machine runs the repository's own code and its dependencies, and keeps its
+disk afterwards. Assume that code can read and change anything the runner's Windows account can,
 including the runner itself, the stored copy of NVDA and the results of later jobs.
 
 - **Use a separate PC or a virtual machine with its own Windows**, never a second account
@@ -81,13 +81,13 @@ including the runner itself, the stored copy of NVDA and the results of later jo
   on the same PC could use that port to type into the unlocked desktop.
 - **Use it from private repositories only.** GitHub
   [advises against](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
-  self-hosted runners on public ones. The workflow fails the job on a public repository or
-  a fork's pull request, but a branch can edit its own workflows, so the runner group below
-  is the real control.
-- **Do not let its result decide a merge.** Earlier branch code could have changed the
-  machine. Hosted machines are new for every job, so use those for a required check.
+  self-hosted runners on public ones.
+- **Use it for merged code only.** The workflow refuses a self-hosted machine unless it runs
+  on the default branch: nightly, after a merge, or by hand. Pull requests use hosted
+  machines, which are new for every job. A branch can edit its own workflows, so the runner
+  group below is needed as well: it limits the machine to this workflow, with this check.
 - **Reset it.** With a virtual machine, take a snapshot when setup is finished, before
-  registering the runner, and go back to it regularly and after any branch you do not trust.
+  registering the runner, and go back to it regularly and after any change you do not trust.
   With a PC, reinstall Windows in that case.
 
 ### Steps
@@ -118,7 +118,8 @@ including the runner itself, the stored copy of NVDA and the results of later jo
 6. **Answer no when asked to run as a service**, and start it with `run.cmd` from a shortcut
    in the account's Startup folder. A service has no desktop, and the workflow refuses to run
    in one.
-7. **Point one caller at it** and run it on demand first:
+7. **Point one caller at it**, in a nightly or manual workflow, and run it by hand on the
+   default branch first:
 
 ```yaml
     with:
