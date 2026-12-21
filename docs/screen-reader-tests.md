@@ -113,8 +113,8 @@ including the runner itself, the stored copy of NVDA and the results of later jo
 5. **Register the runner from the runner account**, with GitHub's "New self-hosted runner"
    instructions for Windows x64, in a folder inside that account's own profile rather than
    the suggested `C:\actions-runner`. Choose the new group, and add one label:
-   `screen-reader`.
-   Do not add the shared fleet labels `light` or `fast`, or ordinary CI jobs will land here.
+   `screen-reader`. Do not add the shared fleet labels `light` or `fast`, or ordinary CI jobs
+   will land here.
 6. **Answer no when asked to run as a service**, and start it with `run.cmd` from a shortcut
    in the account's Startup folder. A service has no desktop, and the workflow refuses to run
    in one.
