@@ -39,12 +39,20 @@ on:
           JSON array of `runs-on` labels. Defaults to a GitHub-hosted Windows
           machine, which is new for every job. A private repository may name the
           dedicated self-hosted machine,
-          `["self-hosted","Windows","X64","screen-reader"]`. The job then skips
-          itself on a public repository and on a pull request from a fork,
-          because it runs the branch's own code on a machine that persists.
+          `["self-hosted","Windows","X64","screen-reader"]`. Any value other
+          than the default is refused, and the job fails, on a public
+          repository or a pull request from a fork, because the job runs the
+          branch's own code on a machine that persists.
         type: string
         required: false
         default: '["windows-2025"]'
+      install-scripts:
+        description: >-
+          Let `npm ci` run the dependencies' install scripts. Off by default:
+          none of the packages these tests need has a required one.
+        type: boolean
+        required: false
+        default: false
       timeout-minutes:
         description: Limit for each browser's job.
         type: number
@@ -57,20 +65,21 @@ permissions:
 jobs:
   nvda:
     name: NVDA (${{ matrix.browser }})
-    # Hosted machines are always allowed. A self-hosted one only from a private
-    # repository, and never for a fork's pull request. A caller that puts this
-    # in its merge gate must not list it under allow-skipped, so a skip caused
-    # by this guard fails the gate instead of passing it.
-    if: >-
-      !contains(fromJSON(inputs.runner-labels), 'self-hosted') ||
-      (github.event.repository.private == true &&
-      (!github.event.pull_request ||
-      github.event.pull_request.head.repo.full_name == github.repository))
     strategy:
       fail-fast: false
       matrix:
         browser: ${{ fromJSON(inputs.browsers) }}
-    runs-on: ${{ fromJSON(inputs.runner-labels) }}
+    # An allowlist: any value but the exact default counts as self-hosted, since
+    # a custom label or a runner group can select a machine without saying
+    # `self-hosted`. A refused value is sent to a throwaway hosted machine,
+    # where the first step fails. An `if:` would skip the job instead, and a
+    # skip is easy to mistake for a pass.
+    runs-on: >-
+      ${{ fromJSON((inputs.runner-labels == '["windows-2025"]' ||
+      (github.event.repository.private == true &&
+      (!github.event.pull_request ||
+      github.event.pull_request.head.repo.full_name == github.repository)))
+      && inputs.runner-labels || '["ubuntu-latest"]') }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
@@ -88,7 +97,7 @@ jobs:
       - name: Check this machine can run a screen reader
         working-directory: ${{ github.workspace }}
         run: |
-          if (-not $IsWindows) { throw "NVDA needs Windows; this runner is $env:RUNNER_OS." }
+          if (-not $IsWindows) { throw "Not a Windows machine ($env:RUNNER_OS). Either runner-labels names one that is not, or it names a self-hosted machine from a public repository or a fork's pull request, which is refused." }
           if ($env:BROWSER -notin 'chrome', 'msedge', 'firefox') { throw "Unknown browser '$env:BROWSER'. Use chrome, msedge or firefox." }
           $session = (Get-Process -Id $PID).SessionId
           Write-Host "User $env:USERNAME, Windows session $session"
@@ -107,11 +116,14 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: npm ci
+        env:
+          IGNORE_SCRIPTS: ${{ !inputs.install-scripts }}
+        run: npm ci --ignore-scripts=$env:IGNORE_SCRIPTS
 
       # Both come from the caller's lockfile: `--no-install` refuses to fetch a
-      # copy that is not in it. Guidepup checks its NVDA build against a SHA-256
-      # that ships inside the pinned package.
+      # copy that is not in it. Guidepup checks the download against a SHA-256
+      # that ships inside the pinned package. That proves it is Guidepup's
+      # repackaged NVDA, not that it matches NV Access's own release.
       - name: Install NVDA and the browser
         run: |
           npx --no-install guidepup install nvda
@@ -135,7 +147,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: screen-reader-${{ matrix.browser }}
+          name: screen-reader-${{ matrix.browser }}-${{ github.run_attempt }}
           path: ${{ inputs.working-directory }}/playwright-report
           if-no-files-found: ignore
           retention-days: 7

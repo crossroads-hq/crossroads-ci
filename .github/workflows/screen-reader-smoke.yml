@@ -25,3 +25,13 @@ jobs:
     with:
       working-directory: fixtures/screen-reader
       config: playwright.config.mjs
+
+  # TEMPORARY, removed before review: must fail on a hosted machine.
+  refused:
+    name: Refused
+    uses: ./.github/workflows/_screen-reader.yml
+    with:
+      working-directory: fixtures/screen-reader
+      config: playwright.config.mjs
+      browsers: '["chrome"]'
+      runner-labels: '["screen-reader"]'

@@ -5,7 +5,7 @@ real NVDA screen reader in Chrome, Edge and Firefox. The tests assert on what NV
 as text. Nobody has to listen, and no audio is recorded.
 
 Start on GitHub-hosted Windows, which is the default and needs no setup. Move to a
-dedicated PC only if hosted minutes cost too much; the second half of this page covers it.
+dedicated machine only if hosted minutes cost too much; the second half of this page covers it.
 
 ## What has been shown to work
 
@@ -37,7 +37,8 @@ Each browser's job took about a minute and a half. A dedicated PC has not been t
    ([GHSA-rwwr-mcmf-whxp](https://github.com/advisories/GHSA-rwwr-mcmf-whxp)). Guidepup
    uses `plist` only on macOS, but a lockfile scan fails without the override.
 2. Copy `playwright.config.mjs` and keep the project names `chrome`, `msedge` and
-   `firefox`. Start the app under test with Playwright's `webServer` setting.
+   `firefox`. Start the app under test with Playwright's `webServer` setting. Install
+   scripts are off; set `install-scripts: true` only if the app cannot start without them.
 3. Write tests as in `smoke.spec.mjs`. Every page needs a `<title>`, because Guidepup uses
    it to find the browser window.
 4. Call the workflow, pinned to a commit:
@@ -55,7 +56,8 @@ Each browser's job took about a minute and a half. A dedicated PC has not been t
 The workflow accepts no secrets, so the app must start without any.
 
 Begin with a nightly or on-demand run. Add the job to the `PR Validation` gate only after
-it has been stable for a while, and never list it under `allow-skipped`.
+it has been stable for a while: list it in both the gate's `needs` and its `results`, and
+never under `allow-skipped`.
 
 **Cost.** A private repository pays for hosted Windows minutes. GitHub listed $0.010 a
 minute for a 2-core Windows machine in December 2026, and rounds each job up to a whole
@@ -70,26 +72,35 @@ Everything in this section is for the owner to do by hand. No workflow or agent 
 ### Why the setup is strict
 
 A self-hosted machine runs whatever code is on the branch being tested, and keeps its disk
-afterwards. Assume that code can read anything the runner's Windows account can read.
+afterwards. Assume that code can read and change anything the runner's Windows account can,
+including the runner itself, the stored copy of NVDA and the results of later jobs.
 
-- Use it from private repositories only. GitHub
+- **Use a separate PC or a virtual machine with its own Windows**, never a second account
+  on a PC that hosts other CI runners or that someone works on. While a test runs, Guidepup
+  controls NVDA over TCP port 6837 with a password published in its source. Another account
+  on the same PC could use that port to type into the unlocked desktop.
+- **Use it from private repositories only.** GitHub
   [advises against](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
-  self-hosted runners on public ones. The workflow skips the job on a public repository or
+  self-hosted runners on public ones. The workflow fails the job on a public repository or
   a fork's pull request, but a branch can edit its own workflows, so the runner group below
   is the real control.
-- Use a machine that hosts nothing else where possible. A separate Windows account on a
-  PC that also hosts other CI runners keeps their files apart, but shares the network, the
-  hardware and any Windows flaw. A virtual machine with its own Windows is a stronger split.
+- **Do not let its result decide a merge.** Earlier branch code could have changed the
+  machine. Hosted machines are new for every job, so use those for a required check.
+- **Reset it.** With a virtual machine, take a snapshot when setup is finished, before
+  registering the runner, and go back to it regularly and after any branch you do not trust.
+  With a PC, reinstall Windows in that case.
 
 ### Steps
 
 1. **Create a local, standard (non-administrator) Windows account** for the runner. Do not
    sign it in to GitHub, a Microsoft account, a password manager, a browser profile or
-   Claude, and store no keys in it.
+   Claude, and store no keys in it. As an administrator, add a Windows Firewall rule that
+   blocks inbound TCP port 6837, and never choose "Allow" if Windows asks about NVDA.
 2. **Keep its desktop signed in and unlocked.** NVDA needs a real desktop. Turn off sleep,
    the screen saver and automatic locking for the account. Automatic sign-in after a restart
    stores the password on the machine, so use a password that is used nowhere else. Closing a
-   Remote Desktop window normally leaves the session locked, so check on the PC itself.
+   Remote Desktop window normally leaves the session locked, so check on the machine's own
+   screen.
 3. **Install Git, PowerShell 7 and Google Chrome** as an administrator. Edge comes with
    Windows. Do not install NVDA: the workflow fetches the version Guidepup expects.
 4. **Create a runner group** in the organization settings, for this machine only. Limit it to
@@ -100,7 +111,9 @@ afterwards. Assume that code can read anything the runner's Windows account can 
    Update this entry whenever callers move to a new commit. If the organization's plan does
    not offer workflow access, stop here and stay on hosted machines.
 5. **Register the runner from the runner account**, with GitHub's "New self-hosted runner"
-   instructions for Windows x64. Choose the new group, and add one label: `screen-reader`.
+   instructions for Windows x64, in a folder inside that account's own profile rather than
+   the suggested `C:\actions-runner`. Choose the new group, and add one label:
+   `screen-reader`.
    Do not add the shared fleet labels `light` or `fast`, or ordinary CI jobs will land here.
 6. **Answer no when asked to run as a service**, and start it with `run.cmd` from a shortcut
    in the account's Startup folder. A service has no desktop, and the workflow refuses to run
@@ -125,5 +138,5 @@ It is not needed for these tests and cannot replace them. Its computer use featu
 screenshots of Chrome, Edge or Firefox, but cannot click or type in them. It also needs a
 person to approve each app, and its answers are not repeatable the way a test is.
 
-It can help look into a failure by hand. In that case install it under a different Windows
-account, never the runner's, because test code could otherwise reach the signed-in session.
+It can help look into a failure by hand. Install it on another computer, never on the
+runner machine, because test code could otherwise reach the signed-in session.

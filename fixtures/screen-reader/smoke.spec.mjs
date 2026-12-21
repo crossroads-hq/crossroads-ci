@@ -45,5 +45,6 @@ test("NVDA reads a button's name and state, then the status message", async ({ n
   await nvda.press("Space");
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => heard(nvda), { timeout: 15_000 }).toContain("settings saved");
+  await expect(button).toBeFocused();
   console.log(`speech: ${await heard(nvda)}`);
 });
