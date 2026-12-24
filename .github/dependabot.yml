@@ -12,3 +12,14 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The screen reader smoke fixture. The wait gives a bad release time to be
+  # caught before it is proposed here.
+  - package-ecosystem: npm
+    directory: /fixtures/screen-reader
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      screen-reader:
+        patterns: ["*"]

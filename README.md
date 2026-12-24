@@ -55,6 +55,7 @@ Here, the JSON profiles are the only copy.
 | `.github/workflows/_ai-review-admission.yml` | Dormant opt-in AI admission entry generated from the unchanged reviewer. Defaults OFF, fixed self-hosted root/heavy selectors, exact Story 6 preflights, no enrolled callers. [Contract and enrollment blocker](docs/ci-admission-ai.md). |
 | `.github/workflows/_update-stale-prs.yml` | Reusable: mint the PR-updater App token for the calling repository and run `actions/update-stale-prs`, keeping its auto-merge PRs current. See [Stale PR updates](#stale-pr-updates). |
 | `.github/workflows/_workflow-lint.yml` | Reusable: actionlint + zizmor over the caller's workflows. |
+| `.github/workflows/_screen-reader.yml` | Reusable: a caller's Playwright tests with the real NVDA screen reader in Chrome, Edge and Firefox, on hosted Windows by default. `screen-reader-smoke.yml` proves it against `fixtures/screen-reader`. [Use, limits and optional self-hosted PC](docs/screen-reader-tests.md). |
 
 A Codex thumbs-up reaction never suppresses Claude: reactions carry no head SHA,
 and an older review can finish after a newer push and leave its reaction late.

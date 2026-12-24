@@ -1,0 +1,27 @@
+# Proves _screen-reader.yml still makes NVDA speak in all three browsers. Runs
+# when any part of it changes, and on demand. Not part of PR Validation. Hosted
+# Windows only: this repository is public.
+name: Screen reader smoke
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/_screen-reader.yml
+      - .github/workflows/screen-reader-smoke.yml
+      - fixtures/screen-reader/**
+  workflow_dispatch:
+
+concurrency:
+  group: screen-reader-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke
+    uses: ./.github/workflows/_screen-reader.yml
+    with:
+      working-directory: fixtures/screen-reader
+      config: playwright.config.mjs

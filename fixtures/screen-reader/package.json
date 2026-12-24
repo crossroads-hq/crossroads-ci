@@ -1,0 +1,21 @@
+{
+  "name": "screen-reader-smoke",
+  "private": true,
+  "type": "module",
+  "description": "Smoke test for .github/workflows/_screen-reader.yml, and the example its callers copy.",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "0.40.0",
+    "@guidepup/playwright": "0.21.0",
+    "@guidepup/setup": "0.29.3",
+    "@playwright/test": "1.66.1"
+  },
+  "overrides": {
+    "plist": "5.0.1"
+  },
+  "scripts": {
+    "test": "playwright test"
+  }
+}

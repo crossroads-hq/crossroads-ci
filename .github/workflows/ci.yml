@@ -166,7 +166,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    # No package.json or lockfiles here; osv-scan and npm-audit stay off.
+    # The only lockfile is the screen reader smoke fixture, which nothing ships.
+    # osv-scan fails on any severity, so a new advisory there would block every
+    # pull request here. Dependabot watches it instead.
     with:
       npm-audit: false
       osv-scan: false
