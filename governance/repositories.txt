@@ -51,6 +51,13 @@ crossroads-hq/hq                            full       main
 # gate runs on GitHub-hosted runners.
 crossroads-hq/crossroads-studio             full       main
 
+# Tier B — private packages
+# The icon pack: source SVGs, the generator and the generated files. It is not
+# published to npm and has no publish workflow, so `full` rather than
+# `full+tags`. Its gate job is named "PR Validation", which is what `full`
+# requires. The gate runs on GitHub-hosted runners. Entry added 2026-12-25.
+crossroads-hq/evolution-icons               full       main
+
 # Tier C — docs / contract repositories
 crossroads-hq/crossroads-agent-system       full       main
 # Sanity gate (conflict markers + JSON validity) added 2026-08-23 once
