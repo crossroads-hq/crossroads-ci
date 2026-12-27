@@ -78,8 +78,14 @@ tryp() { gh api --paginate --slurp "$@" 2>/dev/null || return 1; }
 # audit is the same failure as the drift it looks for.
 normalise_runs_on() {
   awk '
-    /^[[:space:]]*runs-on:[[:space:]]*\[/ { print; next }
+    # A flow list may span lines, with comments: join it up to the bracket.
+    flow { line=$0; sub(/(^|[[:space:]])#.*$/,"",line); buf=buf line; if (line ~ /\]/) { print buf; flow=0 } next }
+    /^[[:space:]]*runs-on:[[:space:]]*\[/ {
+      if ($0 ~ /\]/) { print; next }
+      buf=$0; sub(/[[:space:]]#.*$/,"",buf); flow=1; next
+    }
     /^[[:space:]]*runs-on:[[:space:]]*$/   { collecting=1; n=0; next }
+    collecting && /^[[:space:]]*(#.*)?$/ { next }
     collecting && /^[[:space:]]*-[[:space:]]*/ {
       item=$0; sub(/^[[:space:]]*-[[:space:]]*/,"",item); sub(/[[:space:]]+#.*$/,"",item); gsub(/["'"'"']/,"",item)
       items[n++]=item; next
@@ -399,16 +405,16 @@ for r in "${repos[@]}"; do
       set -- $inner
       IFS="$old_ifs"
       shown="runs-on: [${inner}]"
-      platform=""; capability=""; hosted=""; computed=""
+      platform=""; capability=""; self=""; hosted=""; computed=""
       for tok in "$@"; do
         tok="$(printf '%s' "$tok" | tr -d "[:space:]\"'")"
         [ -z "$tok" ] && continue
         # Runner labels are case-insensitive, so compare them that way.
         low="$(printf '%s' "$tok" | tr '[:upper:]' '[:lower:]')"
         case "$low" in
-          self-hosted) continue ;;
+          self-hosted) self=1; continue ;;
           linux|windows|macos|x64|arm|arm64) platform=1; continue ;;
-          ubuntu-*|windows-*|macos-*) hosted=1; continue ;;
+          ubuntu-*|windows-*|macos-*) hosted="$tok"; continue ;;
           *"\${{"*) computed=1; continue ;;
         esac
         if grep -qixF -- "$tok" <<<"$org_all"; then
@@ -426,7 +432,11 @@ for r in "${repos[@]}"; do
         info "\`$r/$f\`: \`$shown\` is computed when the job runs, so its labels were NOT checked."
         continue
       fi
-      [ -z "$hosted" ] || continue
+      if [ -n "$hosted" ]; then
+        # A GitHub-hosted image name. Beside self-hosted no runner carries it.
+        [ -z "$self" ] || fail "\`$r/$f\`: \`$shown\` names the GitHub-hosted image \`$hosted\` beside \`self-hosted\`. Use one or the other."
+        continue
+      fi
       if [ -z "$capability" ]; then
         fail "\`$r/$f\`: \`$shown\` names no capability, so it takes any matching host, whatever that host is for. Add a capability label (\`fast\`, \`light\`)."
       elif [ -n "$platform" ]; then

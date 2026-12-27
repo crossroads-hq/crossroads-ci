@@ -128,6 +128,30 @@ for (const label of ["wsl-fleet-1", "lihgt"]) {
   });
 }
 
+for (const selector of [
+  "[self-hosted,\n      light]",
+  "[\n      self-hosted, # ours\n      # any light lane\n      light,\n    ]",
+  "[\n      ubuntu-latest]",
+  "\n      - self-hosted\n      # any light lane\n\n      - light",
+]) {
+  test(`a valid selector over several lines passes: ${JSON.stringify(selector)}`, () => {
+    const r = audit({ demo: { workflows: { "a.yml": selector } } });
+    assert.strictEqual(r.code, 0, r.out);
+  });
+}
+
+test("a bad label in a list over several lines still fails", () => {
+  const r = audit({ demo: { workflows: { "a.yml": "[self-hosted, # ours\n      wsl-fleet-1]" } } });
+  assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.must.join("\n"), /names `wsl-fleet-1`/);
+});
+
+test("a GitHub-hosted image name beside self-hosted fails", () => {
+  const r = audit({ demo: { workflows: { "a.yml": "[self-hosted, macOS, macos-mini]" } } });
+  assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.must.join("\n"), /GitHub-hosted image `macos-mini` beside `self-hosted`/);
+});
+
 test("GitHub-hosted labels in list form pass", () => {
   const r = audit({ demo: { workflows: { "a.yml": "[ubuntu-latest]" } } });
   assert.strictEqual(r.code, 0, r.out);
