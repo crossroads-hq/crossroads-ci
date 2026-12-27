@@ -180,7 +180,9 @@ done <<<"$roster_foreign"
 
 props="$(tryp "orgs/$ORG/properties/values?per_page=100" | jq '[.[][]]')" || props=""
 if [ -z "$props" ]; then
-  info "custom property values unreadable (token lacks org read); classification unchecked"
+  # Unknown is not compliant. This is the check that finds a new repository
+  # nobody protected; as an info line it let the run pass without looking.
+  fail "custom property values unreadable (token lacks org read), so no repository's \`fleet-profile\` was checked. An unprotected repository would not be found."
 else
   while IFS= read -r _r; do
     [ -n "$_r" ] || continue
@@ -359,6 +361,7 @@ fi
 say ""
 say "### Runner selectors"
 for r in "${repos[@]}"; do
+  platform_files=""
   branch="$(try "repos/$ORG/$r" | jq -r .default_branch)" || { info "\`$r\` metadata unreadable — selectors NOT checked."; continue; }
   files="$(try "repos/$ORG/$r/contents/.github/workflows?ref=$branch" | jq -r '.[]?.name' 2>/dev/null || true)"
   [ -z "${files:-}" ] && continue
@@ -367,9 +370,17 @@ for r in "${repos[@]}"; do
     body="$(try "repos/$ORG/$r/contents/.github/workflows/$f?ref=$branch" | jq -r '.content' | base64 -d 2>/dev/null || true)"
     [ -z "${body:-}" ] && { info "\`$r/$f\` unreadable — selectors NOT checked."; continue; }
     # A repository name in runs-on re-pins a job to one lane and defeats the
-    # shared pool. An OS label (Linux/Windows/macOS/X64/ARM64) is auto-detected
-    # and cannot be claimed, so it permanently excludes every other host --
-    # the reason three retired Mac runners were never once scheduled.
+    # shared pool: MUST FIX.
+    #
+    # An OS or architecture label (Linux/Windows/macOS/X64/ARM64) beside a
+    # capability label is a platform requirement, and the fleet's own documented
+    # selector: README's secret-sweep caller is told to use
+    # `["self-hosted","Linux","X64","light"]`. It still excludes every other
+    # host, so it is reported, once per repository, as info. Failing on it kept
+    # this audit red every week from 2026-10-26, which hid the real findings.
+    #
+    # With no capability label at all, a job takes any host of that platform,
+    # whatever the host is for. That stays MUST FIX.
     #
     # Compared as TOKENS, not substrings. `case $sel in *"$bad"*` would flag
     # every `[self-hosted, light]` in the fleet the day someone creates a
@@ -377,20 +388,35 @@ for r in "${repos[@]}"; do
     # failure this script's INFO/MUST split exists to avoid.
     while IFS= read -r sel; do
       [ -z "$sel" ] && continue
-      inner="${sel#*[}"; inner="${inner%]}"
+      inner="${sel#*[}"; inner="${inner%%]*}"
       old_ifs="$IFS"; IFS=','
       # shellcheck disable=SC2086  # deliberate split on the comma-separated list
       set -- $inner
       IFS="$old_ifs"
+      shown="runs-on: [${inner}]"
+      platform=""; capability=""
       for tok in "$@"; do
         tok="$(printf '%s' "$tok" | tr -d "[:space:]\"'")"
         [ -z "$tok" ] && continue
-        for bad in "${repos[@]}" Linux Windows macOS X64 ARM64; do
-          [ "$tok" = "$bad" ] && fail "\`$r/$f\`: \`$sel\` names \`$bad\`. Selectors should name capability (\`fast\`, \`light\`) only."
-        done
+        case "$tok" in
+          self-hosted) continue ;;
+          Linux|Windows|macOS|X64|ARM64) platform=1; continue ;;
+        esac
+        if grep -qxF -- "$tok" <<<"$org_live"; then
+          fail "\`$r/$f\`: \`$shown\` names the repository \`$tok\`. Selectors should name capability (\`fast\`, \`light\`), not identity."
+        else
+          capability=1
+        fi
       done
+      [ -n "$platform" ] || continue
+      if [ -z "$capability" ]; then
+        fail "\`$r/$f\`: \`$shown\` names a platform but no capability, so it takes any host of that platform. Add a capability label (\`fast\`, \`light\`)."
+      else
+        case " $platform_files " in *" $f "*) ;; *) platform_files="${platform_files:+$platform_files }$f" ;; esac
+      fi
     done < <(normalise_runs_on "$body")
   done <<<"$files"
+  [ -z "$platform_files" ] || info "\`$r\` names an OS or architecture beside a capability label in: ${platform_files}. Fine where the job needs that platform."
 done
 
 # ----------------------------- 5. control-plane pins pointing at abandoned SHAs
