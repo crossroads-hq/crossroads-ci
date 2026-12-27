@@ -169,6 +169,33 @@ for (const selector of [
   });
 }
 
+for (const [selector, expected] of [
+  ["[self-hosted, wsl-fleet-1, \"${{ matrix.lane }}\"]", /names `wsl-fleet-1`/],
+  ["\n      - self-hosted\n      - wsl-fleet-1\n      - ${{ matrix.lane }}", /names `wsl-fleet-1`/],
+  ["[self-hosted, \"${{ matrix.lane }}\", demo]", /names the repository `demo`/],
+  ["[self-hosted,\n      \"${{ fromJSON(vars.LANES)[0] }}\",\n      wsl-fleet-1]", /names `wsl-fleet-1`/],
+  ["[self-hosted, wsl-fleet-1] # was ${{ matrix.lane }}", /names `wsl-fleet-1`/],
+  ["[self-hosted, Linux] # was ${{ matrix.lane }}", /no capability/],
+]) {
+  test(`an expression does not hide a bad label: ${JSON.stringify(selector)}`, () => {
+    const r = audit({ demo: { workflows: { "a.yml": selector } } });
+    assert.strictEqual(r.code, 1, r.out);
+    assert.strictEqual(r.must.length, 1, r.out);
+    assert.match(r.must[0], expected);
+  });
+}
+
+test("a bracket in a comment does not end a list over several lines", () => {
+  const r = audit({ demo: { workflows: { "a.yml": "[self-hosted, # see [1]\n      light]" } } });
+  assert.strictEqual(r.code, 0, r.out);
+});
+
+test("a block list after a comment on the runs-on line is checked", () => {
+  const r = audit({ demo: { workflows: { "a.yml": "# ours\n      - self-hosted\n      - wsl-fleet-1" } } });
+  assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.must.join("\n"), /names `wsl-fleet-1`/);
+});
+
 test("a comment after the selector does not hide a missing capability", () => {
   const r = audit({ demo: { workflows: { "a.yml": "[self-hosted, Linux] # any Linux host" } } });
   assert.strictEqual(r.code, 1, r.out);

@@ -78,16 +78,20 @@ tryp() { gh api --paginate --slurp "$@" 2>/dev/null || return 1; }
 # audit is the same failure as the drift it looks for.
 normalise_runs_on() {
   awk '
-    # A flow list may span lines, with comments: join it up to the bracket.
-    flow { line=$0; sub(/(^|[[:space:]])#.*$/,"",line); buf=buf line; if (line ~ /\]/) { print buf; flow=0 } next }
+    # First shrink each expression to "${{}}", because one can hold commas,
+    # brackets and # of its own. Then drop comments, so that neither a bracket
+    # nor an expression in a comment is read as part of the selector.
+    { gsub(/[$][{][{]([^}]|[}][^}])*[}][}]/, "${{}}"); sub(/(^|[[:space:]])#.*$/, "") }
+    # A flow list may span lines: join it up to the bracket.
+    flow { buf=buf $0; if ($0 ~ /\]/) { print buf; flow=0 } next }
     /^[[:space:]]*runs-on:[[:space:]]*\[/ {
       if ($0 ~ /\]/) { print; next }
-      buf=$0; sub(/[[:space:]]#.*$/,"",buf); flow=1; next
+      buf=$0; flow=1; next
     }
     /^[[:space:]]*runs-on:[[:space:]]*$/   { collecting=1; n=0; next }
-    collecting && /^[[:space:]]*(#.*)?$/ { next }
+    collecting && /^[[:space:]]*$/ { next }
     collecting && /^[[:space:]]*-[[:space:]]*/ {
-      item=$0; sub(/^[[:space:]]*-[[:space:]]*/,"",item); sub(/[[:space:]]+#.*$/,"",item); gsub(/["'"'"']/,"",item)
+      item=$0; sub(/^[[:space:]]*-[[:space:]]*/,"",item); gsub(/["'"'"']/,"",item)
       items[n++]=item; next
     }
     collecting {
@@ -399,19 +403,13 @@ for r in "${repos[@]}"; do
     # failure this script's INFO/MUST split exists to avoid.
     while IFS= read -r sel; do
       [ -z "$sel" ] && continue
-      # Before the split: an expression can hold commas and brackets of its own.
-      case "$sel" in
-        *"\${{"*)
-          info "\`$r/$f\`: \`${sel#"${sel%%[![:space:]]*}"}\` is computed when the job runs, so its labels were NOT checked."
-          continue ;;
-      esac
       inner="${sel#*[}"; inner="${inner%%]*}"
       old_ifs="$IFS"; IFS=','
       # shellcheck disable=SC2086  # deliberate split on the comma-separated list
       set -- $inner
       IFS="$old_ifs"
       shown="runs-on: [${inner}]"
-      platform=""; capability=""; self=""; hosted=""
+      platform=""; capability=""; self=""; hosted=""; computed=""
       for tok in "$@"; do
         tok="$(printf '%s' "$tok" | tr -d "[:space:]\"'")"
         [ -z "$tok" ] && continue
@@ -420,6 +418,8 @@ for r in "${repos[@]}"; do
         case "$low" in
           self-hosted) self=1; continue ;;
           linux|windows|macos|x64|arm|arm64) platform=1; continue ;;
+          # Only this label is unknown. The ones beside it are still checked.
+          *"\${{"*) computed=1; continue ;;
           ubuntu-*|windows-*|macos-*) hosted="$tok"; continue ;;
         esac
         if grep -qixF -- "$tok" <<<"$org_all"; then
@@ -436,6 +436,10 @@ for r in "${repos[@]}"; do
       if [ -n "$hosted" ]; then
         # A GitHub-hosted image name. Beside self-hosted no runner carries it.
         [ -z "$self" ] || fail "\`$r/$f\`: \`$shown\` names the GitHub-hosted image \`$hosted\` beside \`self-hosted\`. Use one or the other."
+        continue
+      fi
+      if [ -n "$computed" ]; then
+        info "\`$r/$f\`: \`$shown\` has a label that is computed when the job runs. That label was NOT checked."
         continue
       fi
       if [ -z "$capability" ]; then
