@@ -157,11 +157,17 @@ test("GitHub-hosted labels in list form pass", () => {
   assert.strictEqual(r.code, 0, r.out);
 });
 
-test("a computed label is reported as unchecked, not guessed at", () => {
-  const r = audit({ demo: { workflows: { "a.yml": '[self-hosted, "${{ matrix.lane }}"]' } } });
-  assert.strictEqual(r.code, 0, r.out);
-  assert.match(r.info.join("\n"), /`demo\/a\.yml`.*NOT checked/);
-});
+for (const selector of [
+  '[self-hosted, "${{ matrix.lane }}"]',
+  `[self-hosted, "\${{ format('{0}', matrix.lane) }}"]`,
+  "[self-hosted, \"${{ fromJSON(vars.LANES)[0] }}\"]",
+]) {
+  test(`a computed label is reported as unchecked, not guessed at: ${selector}`, () => {
+    const r = audit({ demo: { workflows: { "a.yml": selector } } });
+    assert.strictEqual(r.code, 0, r.out);
+    assert.match(r.info.join("\n"), /`demo\/a\.yml`.*NOT checked/);
+  });
+}
 
 test("a comment after the selector does not hide a missing capability", () => {
   const r = audit({ demo: { workflows: { "a.yml": "[self-hosted, Linux] # any Linux host" } } });

@@ -399,13 +399,19 @@ for r in "${repos[@]}"; do
     # failure this script's INFO/MUST split exists to avoid.
     while IFS= read -r sel; do
       [ -z "$sel" ] && continue
+      # Before the split: an expression can hold commas and brackets of its own.
+      case "$sel" in
+        *"\${{"*)
+          info "\`$r/$f\`: \`${sel#"${sel%%[![:space:]]*}"}\` is computed when the job runs, so its labels were NOT checked."
+          continue ;;
+      esac
       inner="${sel#*[}"; inner="${inner%%]*}"
       old_ifs="$IFS"; IFS=','
       # shellcheck disable=SC2086  # deliberate split on the comma-separated list
       set -- $inner
       IFS="$old_ifs"
       shown="runs-on: [${inner}]"
-      platform=""; capability=""; self=""; hosted=""; computed=""
+      platform=""; capability=""; self=""; hosted=""
       for tok in "$@"; do
         tok="$(printf '%s' "$tok" | tr -d "[:space:]\"'")"
         [ -z "$tok" ] && continue
@@ -415,7 +421,6 @@ for r in "${repos[@]}"; do
           self-hosted) self=1; continue ;;
           linux|windows|macos|x64|arm|arm64) platform=1; continue ;;
           ubuntu-*|windows-*|macos-*) hosted="$tok"; continue ;;
-          *"\${{"*) computed=1; continue ;;
         esac
         if grep -qixF -- "$tok" <<<"$org_all"; then
           capability=1
@@ -428,10 +433,6 @@ for r in "${repos[@]}"; do
           *) fail "\`$r/$f\`: \`$shown\` names \`$tok\`, which is not a known capability label (${capabilities}). A host name pins the job to one machine and a misspelt label never finds one. If it is a new capability, add it to scripts/audit-fleet-drift.sh." ;;
         esac
       done
-      if [ -n "$computed" ]; then
-        info "\`$r/$f\`: \`$shown\` is computed when the job runs, so its labels were NOT checked."
-        continue
-      fi
       if [ -n "$hosted" ]; then
         # A GitHub-hosted image name. Beside self-hosted no runner carries it.
         [ -z "$self" ] || fail "\`$r/$f\`: \`$shown\` names the GitHub-hosted image \`$hosted\` beside \`self-hosted\`. Use one or the other."
