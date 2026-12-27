@@ -268,13 +268,16 @@ replace the value in Infisical, let `ci-ci-prod` sync, run the audit by hand
 (Actions, Fleet drift audit, Run workflow) and check it audits every
 repository, then delete the old key on GitHub and the downloaded file.
 
-**What fails the run.** Only a gap someone has to close: a repository with no
-protection profile or missing from the reviewed list, a repo-level ruleset,
-a wrong merge setting, a shadowed secret, an abandoned pin, or a runner
-selector that names a repository or names no capability. If the `fleet-profile`
-values cannot be read the run fails too, because it could not have found an
-unprotected repository. An OS or architecture label beside a capability label
-(`[self-hosted, Linux, X64, light]`) is listed as info and does not fail.
+**What fails the run.** Every finding marked MUST FIX, each a gap someone has to
+close: a repository with no protection profile, one whose profile or entry
+disagrees with the reviewed list, a repo-level ruleset, a missing or changed
+merge queue, a wrong merge setting, a shadowed secret, an abandoned pin, or a
+self-hosted runner selector that names a repository, names no capability, or
+uses a label missing from the script's `capabilities` list. If the
+`fleet-profile` values cannot be read the run fails too, because it could not
+have found an unprotected repository. An OS or architecture label beside a
+capability label (`[self-hosted, Linux, X64, light]`) is listed as info and does
+not fail.
 
 Run by hand with an owner token, the script needs no secret:
 `scripts/audit-fleet-drift.sh`. A classic `gh` login without `admin:org`

@@ -24,7 +24,7 @@ if (!(endpoint in fixture)) { console.error("stub: no fixture for " + endpoint);
 process.stdout.write(JSON.stringify(fixture[endpoint]));
 `;
 
-// repos: { name: { profile, listed, workflows: { file: runsOnYaml } } }
+// repos: { name: { profile, listed, archived, workflows: { file: runsOnYaml } } }
 function audit(repos, { omit = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fleet-"));
   fs.writeFileSync(path.join(dir, "gh"), STUB, { mode: 0o755 });
@@ -32,7 +32,7 @@ function audit(repos, { omit = [] } = {}) {
   const settings = { autoMergeAllowed: true, allowUpdateBranch: true, deleteBranchOnMerge: true };
   for (const f of MERGE_FIELDS) settings[f] = true;
   const fixture = {
-    [`orgs/${ORG}/repos?per_page=100`]: [names.map((name) => ({ name, archived: false }))],
+    [`orgs/${ORG}/repos?per_page=100`]: [names.map((name) => ({ name, archived: repos[name].archived === true }))],
     [`orgs/${ORG}/properties/values?per_page=100`]: [names.map((name) => ({
       repository_name: name,
       properties: [{ property_name: "fleet-profile", value: repos[name].profile ?? "minimal" }],
@@ -103,11 +103,40 @@ test("a selector with a capability label only is not reported", () => {
   assert.doesNotMatch(r.out, /OS or architecture/);
 });
 
-test("a selector that names a platform but no capability fails", () => {
-  const r = audit({ demo: { workflows: { "a.yml": "[self-hosted, Linux, X64]" } } });
-  assert.strictEqual(r.code, 1, r.out);
-  assert.strictEqual(r.must.length, 1, r.out);
-  assert.match(r.must[0], /`demo\/a\.yml`.*no capability/);
+for (const selector of [
+  "[self-hosted, Linux, X64]",
+  "[self-hosted, Linux, x64]",
+  "[self-hosted, Linux, ARM]",
+  "[Self-Hosted, Linux]",
+  "[self-hosted]",
+  "\n      - self-hosted # ours\n      - Linux",
+]) {
+  test(`a selector with no capability fails: ${JSON.stringify(selector)}`, () => {
+    const r = audit({ demo: { workflows: { "a.yml": selector } } });
+    assert.strictEqual(r.code, 1, r.out);
+    assert.strictEqual(r.must.length, 1, r.out);
+    assert.match(r.must[0], /`demo\/a\.yml`.*no capability/);
+  });
+}
+
+for (const label of ["wsl-fleet-1", "lihgt"]) {
+  test(`a label that is not a known capability fails: ${label}`, () => {
+    const r = audit({ demo: { workflows: { "a.yml": `[self-hosted, Linux, ${label}]` } } });
+    assert.strictEqual(r.code, 1, r.out);
+    assert.strictEqual(r.must.length, 1, r.out);
+    assert.match(r.must[0], new RegExp(`names \`${label}\`, which is not a known capability`));
+  });
+}
+
+test("GitHub-hosted labels in list form pass", () => {
+  const r = audit({ demo: { workflows: { "a.yml": "[ubuntu-latest]" } } });
+  assert.strictEqual(r.code, 0, r.out);
+});
+
+test("a computed label is reported as unchecked, not guessed at", () => {
+  const r = audit({ demo: { workflows: { "a.yml": '[self-hosted, "${{ matrix.lane }}"]' } } });
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.info.join("\n"), /`demo\/a\.yml`.*NOT checked/);
 });
 
 test("a comment after the selector does not hide a missing capability", () => {
@@ -116,10 +145,10 @@ test("a comment after the selector does not hide a missing capability", () => {
   assert.match(r.must.join("\n"), /`demo\/a\.yml`.*no capability/);
 });
 
-test("a selector that names a repository fails, listed or not", () => {
+test("a selector that names a repository fails, even one that is unlisted and archived", () => {
   const r = audit({
     demo: { workflows: { "a.yml": "[self-hosted, Linux, light, demo]", "b.yml": "[self-hosted, other]" } },
-    other: { listed: false },
+    other: { listed: false, archived: true },
   });
   assert.strictEqual(r.code, 1, r.out);
   assert.ok(r.must.some((l) => /demo\/a\.yml.*names the repository `demo`/.test(l)), r.out);

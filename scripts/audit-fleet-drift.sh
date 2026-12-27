@@ -81,7 +81,7 @@ normalise_runs_on() {
     /^[[:space:]]*runs-on:[[:space:]]*\[/ { print; next }
     /^[[:space:]]*runs-on:[[:space:]]*$/   { collecting=1; n=0; next }
     collecting && /^[[:space:]]*-[[:space:]]*/ {
-      item=$0; sub(/^[[:space:]]*-[[:space:]]*/,"",item); gsub(/["'"'"']/,"",item)
+      item=$0; sub(/^[[:space:]]*-[[:space:]]*/,"",item); sub(/[[:space:]]+#.*$/,"",item); gsub(/["'"'"']/,"",item)
       items[n++]=item; next
     }
     collecting {
@@ -360,6 +360,11 @@ fi
 # ------------------------------ 4. runs-on must name capability, not identity
 say ""
 say "### Runner selectors"
+# The capability labels the fleet's runners carry. A new one is added here in
+# the same change that starts using it. Anything else in a self-hosted selector
+# fails: a host name or a typo reads like a capability, and a label no runner
+# carries leaves the job queued without an error.
+capabilities="fast light prod-deploy mac-light"
 for r in "${repos[@]}"; do
   platform_files=""
   branch="$(try "repos/$ORG/$r" | jq -r .default_branch)" || { info "\`$r\` metadata unreadable — selectors NOT checked."; continue; }
@@ -372,15 +377,15 @@ for r in "${repos[@]}"; do
     # A repository name in runs-on re-pins a job to one lane and defeats the
     # shared pool: MUST FIX.
     #
-    # An OS or architecture label (Linux/Windows/macOS/X64/ARM64) beside a
+    # An OS or architecture label (Linux/Windows/macOS/X64/ARM/ARM64) beside a
     # capability label is a platform requirement, and the fleet's own documented
     # selector: README's secret-sweep caller is told to use
     # `["self-hosted","Linux","X64","light"]`. It still excludes every other
     # host, so it is reported, once per repository, as info. Failing on it kept
     # this audit red every week from 2026-10-26, which hid the real findings.
     #
-    # With no capability label at all, a job takes any host of that platform,
-    # whatever the host is for. That stays MUST FIX.
+    # With no capability label at all, a job takes any matching host, whatever
+    # the host is for. That is MUST FIX.
     #
     # Compared as TOKENS, not substrings. `case $sel in *"$bad"*` would flag
     # every `[self-hosted, light]` in the fleet the day someone creates a
@@ -394,24 +399,37 @@ for r in "${repos[@]}"; do
       set -- $inner
       IFS="$old_ifs"
       shown="runs-on: [${inner}]"
-      platform=""; capability=""
+      platform=""; capability=""; hosted=""; computed=""
       for tok in "$@"; do
         tok="$(printf '%s' "$tok" | tr -d "[:space:]\"'")"
         [ -z "$tok" ] && continue
-        case "$tok" in
+        # Runner labels are case-insensitive, so compare them that way.
+        low="$(printf '%s' "$tok" | tr '[:upper:]' '[:lower:]')"
+        case "$low" in
           self-hosted) continue ;;
-          Linux|Windows|macOS|X64|ARM64) platform=1; continue ;;
+          linux|windows|macos|x64|arm|arm64) platform=1; continue ;;
+          ubuntu-*|windows-*|macos-*) hosted=1; continue ;;
+          *"\${{"*) computed=1; continue ;;
         esac
-        if grep -qxF -- "$tok" <<<"$org_live"; then
-          fail "\`$r/$f\`: \`$shown\` names the repository \`$tok\`. Selectors should name capability (\`fast\`, \`light\`), not identity."
-        else
+        if grep -qixF -- "$tok" <<<"$org_all"; then
           capability=1
+          fail "\`$r/$f\`: \`$shown\` names the repository \`$tok\`. Selectors should name capability (\`fast\`, \`light\`), not identity."
+          continue
         fi
+        capability=1
+        case " $capabilities " in
+          *" $low "*) ;;
+          *) fail "\`$r/$f\`: \`$shown\` names \`$tok\`, which is not a known capability label (${capabilities}). A host name pins the job to one machine and a misspelt label never finds one. If it is a new capability, add it to scripts/audit-fleet-drift.sh." ;;
+        esac
       done
-      [ -n "$platform" ] || continue
+      if [ -n "$computed" ]; then
+        info "\`$r/$f\`: \`$shown\` is computed when the job runs, so its labels were NOT checked."
+        continue
+      fi
+      [ -z "$hosted" ] || continue
       if [ -z "$capability" ]; then
-        fail "\`$r/$f\`: \`$shown\` names a platform but no capability, so it takes any host of that platform. Add a capability label (\`fast\`, \`light\`)."
-      else
+        fail "\`$r/$f\`: \`$shown\` names no capability, so it takes any matching host, whatever that host is for. Add a capability label (\`fast\`, \`light\`)."
+      elif [ -n "$platform" ]; then
         case " $platform_files " in *" $f "*) ;; *) platform_files="${platform_files:+$platform_files }$f" ;; esac
       fi
     done < <(normalise_runs_on "$body")
