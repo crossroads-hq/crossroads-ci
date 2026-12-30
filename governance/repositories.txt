@@ -51,6 +51,14 @@ crossroads-hq/hq                            full       main
 # gate runs on GitHub-hosted runners.
 crossroads-hq/crossroads-studio             full       main
 
+# Tier B — private applications, Brain and Testing
+# Both were moved to `full` on 2026-12-28 on the owner's instruction, together
+# with their fleet-profile property. Each has a gate job named "PR Validation",
+# which is what `full` requires. crossroads-brain was listed as `minimal` from
+# 2026-10-18, when it had no CI; crossroads-testing was not listed before.
+crossroads-hq/crossroads-brain              full       main
+crossroads-hq/crossroads-testing            full       main
+
 # Tier B — private packages
 # The icon pack: source SVGs, the generator and the generated files. It is not
 # published to npm and has no publish workflow, so `full` rather than
@@ -89,10 +97,6 @@ crossroads-hq/skills                        minimal    main
 # and entry added 2026-09-26. crossroads-platform is paused
 # (ARCH-PLATFORM-001).
 crossroads-hq/crossroads-platform           minimal    main
-
-# Tier D — Brain program repository. Created 2026-10-18 on the owner's instruction,
-# private and empty. No CI yet, so `minimal` rather than `full`.
-crossroads-hq/crossroads-brain              minimal    main
 
 # Tier D previously held four entries, all of them wrong: this file named four
 # repositories crossroads-hq has never held, and nothing caught it because the
